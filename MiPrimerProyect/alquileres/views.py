@@ -6,7 +6,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.template.defaultfilters import floatformat
 from django.views.decorators.http import require_POST
 
-from miprimerapp.models import ContratoAlquiler
+from miprimerapp.models import Cliente, ContratoAlquiler
 from usuarios.seguridad import permiso_requerido
 
 from . import servicios
@@ -136,4 +136,35 @@ def comprobante(request, pk):
         request,
         "alquileres/comprobante.html",
         {"contrato": contrato, "detalles": contrato.detalles.select_related("id_vehiculo__id_categoria"), "tasa_iva": servicios.TASA_IVA},
+    )
+
+
+@permiso_requerido("alquileres.consultar")
+def cliente_reservas(request, pk):
+    """Historial de un cliente: todos sus alquileres (y reservas, si tiene) en una sola pantalla."""
+    cliente = get_object_or_404(Cliente.objects.prefetch_related("telefonos"), pk=pk)
+    contratos = (
+        cliente.contratos.select_related("id_empleado")
+        .annotate(total_vehiculos=Count("detalles"))
+        .order_by("-fecha_contrato")
+    )
+    estado = request.GET.get("estado", "")
+    if estado in dict(ContratoAlquiler.ESTADO_CONTRATO):
+        contratos = contratos.filter(estado=estado)
+    else:
+        estado = ""
+    reservas = cliente.reservas.select_related("id_categoria").order_by("-fecha_reserva")
+    totales = cliente.contratos.exclude(estado="ANULADO").aggregate(total=Sum("monto_total"), cantidad=Count("pk"))
+    return render(
+        request,
+        "alquileres/cliente_reservas.html",
+        {
+            "cliente": cliente,
+            "contratos": contratos,
+            "reservas": reservas,
+            "estado": estado,
+            "estados": ContratoAlquiler.ESTADO_CONTRATO,
+            "total_gastado": totales["total"] or 0,
+            "cantidad_validos": totales["cantidad"],
+        },
     )

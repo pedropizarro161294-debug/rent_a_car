@@ -33,6 +33,7 @@
 			<td>{{ c.fecha_alta_cliente|date:"d/m/Y" }}</td>
 			<td><span class="badge {% if c.estado == 'INACTIVO' %}inactive{% endif %}">{{ c.get_estado_display }}</span></td>
 			<td><div class="actions">
+				{% if "alquileres.consultar" in permisos %}<a class="button secondary" href="{% url 'alquileres:cliente_reservas' c.pk %}">Ver reservas</a>{% endif %}
 				<a class="button secondary" href="{% url 'alquileres:cliente_editar' c.pk %}">Editar</a>
 				<form method="post" action="{% url 'alquileres:cliente_estado' c.pk %}">{% csrf_token %}
 					<button class="button {% if c.estado == 'ACTIVO' %}danger{% else %}secondary{% endif %}" type="submit">{% if c.estado == 'ACTIVO' %}Dar de baja{% else %}Reactivar{% endif %}</button>
