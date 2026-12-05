@@ -190,3 +190,24 @@ class DatosEjemploTests(TestCase):
         self.assertEqual(CategoriaVehiculo.objects.get(nombre_categoria="Camioneta 4x4").tarifa, Decimal("170000"))
         self.assertEqual(Vehiculo.objects.filter(patente__in=["AE123FG", "AF456HJ", "AG789KL"]).count(), 3)
         self.assertEqual(Vehiculo.objects.get(patente="AF456HJ").id_categoria.nombre_categoria, "Sedán")
+
+
+class ReservasClienteTests(BaseAlquiler):
+    def test_lista_solo_los_alquileres_del_cliente(self):
+        otro = Cliente.objects.create(dni="36111222", nombre="Carlos", apellido="Pérez")
+        servicios.registrar_alquiler(
+            cliente=otro, vehiculos=[self.v1], fecha_inicio=self.hoy, fecha_fin=self.hoy + timedelta(days=2),
+            porcentaje_descuento=Decimal("0"), condiciones="", usuario=self.empleado,
+        )
+        de_ana = servicios.registrar_alquiler(
+            cliente=self.cliente, vehiculos=[self.v2], fecha_inicio=self.hoy, fecha_fin=self.hoy + timedelta(days=1),
+            porcentaje_descuento=Decimal("0"), condiciones="", usuario=self.empleado,
+        )
+        ingresar(self.client, self.empleado.nombre_usuario)
+        respuesta = self.client.get(reverse("alquileres:cliente_reservas", args=[otro.pk]))
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertEqual(len(respuesta.context["contratos"]), 1)
+        self.assertNotContains(respuesta, de_ana.numero_contrato)
+        self.assertContains(respuesta, "Pérez, Carlos")
+        filtrado = self.client.get(reverse("alquileres:cliente_reservas", args=[otro.pk]), {"estado": "ANULADO"})
+        self.assertEqual(len(filtrado.context["contratos"]), 0)

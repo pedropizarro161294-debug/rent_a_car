@@ -28,7 +28,7 @@
 		<tr>
 			<td><span class="person">{{ c.numero_contrato }}</span></td>
 			<td>{{ c.fecha_contrato|date:"d/m/Y H:i" }}</td>
-			<td>{{ c.id_cliente.apellido }}, {{ c.id_cliente.nombre }}</td>
+			<td><a href="{% url 'alquileres:cliente_reservas' c.id_cliente.pk %}">{{ c.id_cliente.apellido }}, {{ c.id_cliente.nombre }}</a></td>
 			<td>{{ c.fecha_inicio|date:"d/m/Y" }} al {{ c.fecha_fin|date:"d/m/Y" }}</td>
 			<td class="num">{{ c.cantidad_dias }}</td>
 			<td class="num">{{ c.total_vehiculos }}</td>

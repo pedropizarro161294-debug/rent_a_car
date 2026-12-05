@@ -21,7 +21,7 @@
 
 <section class="form-panel wide">
 	<div class="ficha">
-		<div><span>Cliente</span><strong>{{ contrato.id_cliente.apellido }}, {{ contrato.id_cliente.nombre }}</strong>DNI {{ contrato.id_cliente.dni }}</div>
+		<div><span>Cliente</span><strong><a href="{% url 'alquileres:cliente_reservas' contrato.id_cliente.pk %}">{{ contrato.id_cliente.apellido }}, {{ contrato.id_cliente.nombre }}</a></strong>DNI {{ contrato.id_cliente.dni }}</div>
 		<div><span>Retiro</span><strong>{{ contrato.fecha_inicio|date:"d/m/Y" }}</strong></div>
 		<div><span>Devolución</span><strong>{{ contrato.fecha_fin|date:"d/m/Y" }}</strong></div>
 		<div><span>Días</span><strong>{{ contrato.cantidad_dias }}</strong></div>

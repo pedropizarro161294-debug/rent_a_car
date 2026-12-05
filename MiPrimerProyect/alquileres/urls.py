@@ -15,6 +15,7 @@ urlpatterns = [
     # ABM de tablas maestras
     path("clientes/", views_abm.clientes, name="clientes"),
     path("clientes/nuevo/", views_abm.cliente_alta, name="cliente_alta"),
+    path("clientes/<int:pk>/reservas/", views.cliente_reservas, name="cliente_reservas"),
     path("clientes/<int:pk>/editar/", views_abm.cliente_editar, name="cliente_editar"),
     path("clientes/<int:pk>/estado/", views_abm.cliente_estado, name="cliente_estado"),
     path("categorias/", views_abm.categorias, name="categorias"),
