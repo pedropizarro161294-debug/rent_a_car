@@ -3,6 +3,7 @@ from django.shortcuts import redirect, render
 
 from .forms import CambiarClaveForm, LoginForm, RestablecerClaveForm
 from .seguridad import CLAVE_SESION, generar_clave_temporal, permiso_requerido
+from auditoria.servicios import instantanea, registrar
 from miprimerapp.models import Empleado
 
 
@@ -38,8 +39,10 @@ def inicio(request):
 def cambiar_clave(request):
     form = CambiarClaveForm(request.usuario, request.POST or None)
     if request.method == "POST" and form.is_valid():
+        antes = instantanea(request.usuario)
         request.usuario.set_clave(form.cleaned_data["clave_nueva"], debe_cambiar=False)
         request.usuario.save()
+        registrar(request.usuario, request.usuario, antes, "MODIFICACION", "Cambio de clave propia")
         messages.success(request, "Listo, ya cambiaste tu clave.")
         return redirect("empleados:panel")
     return render(request, "usuarios/cambiar_clave.html", {"form": form})
@@ -51,8 +54,10 @@ def restablecer_clave(request):
     if request.method == "POST" and form.is_valid():
         empleado = form.cleaned_data["usuario"]
         clave = generar_clave_temporal()
+        antes = instantanea(empleado)
         empleado.set_clave(clave, debe_cambiar=True)
         empleado.save()
+        registrar(request.usuario, empleado, antes, "MODIFICACION", "Restablecimiento de clave")
         return render(
             request,
             "usuarios/clave_generada.html",

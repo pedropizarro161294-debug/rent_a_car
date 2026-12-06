@@ -1159,3 +1159,11 @@ tbody tr:hover {
         padding: 24px 20px 20px;
     }
 }
+
+/* Hito 4: log de auditoría */
+.tabla-auditoria td { vertical-align: top; }
+.tabla-auditoria tr.inicio-registro td { border-top: 2px solid var(--line); }
+.tabla-auditoria code { font-size: .85em; color: var(--muted); }
+.tabla-auditoria .valor-anterior { color: var(--coral); }
+.tabla-auditoria .valor-actual { color: var(--green); font-weight: 600; }
+.paginacion { display: flex; gap: 12px; align-items: center; justify-content: center; padding: 16px; }

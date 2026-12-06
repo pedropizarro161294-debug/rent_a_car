@@ -10,6 +10,7 @@
 	<div class="actions">
 		<a class="button secondary" href="{% url 'alquileres:consulta' %}">Volver</a>
 		{% if "alquileres.comprobante" in permisos %}<a class="button secondary" href="{% url 'alquileres:comprobante' contrato.pk %}" target="_blank">Comprobante / PDF</a>{% endif %}
+		{% if "auditoria.consultar" in permisos %}<a class="button secondary" href="{% url 'auditoria:consulta' %}?tabla=contrato_alquiler&amp;registro={{ contrato.pk }}">Auditoría</a>{% endif %}
 		{% if contrato.estado == "CONFIRMADO" %}
 			{% if "alquileres.finalizar" in permisos %}
 			<form method="post" action="{% url 'alquileres:finalizar' contrato.pk %}">{% csrf_token %}<button class="button" type="submit">Finalizar (devolución)</button></form>

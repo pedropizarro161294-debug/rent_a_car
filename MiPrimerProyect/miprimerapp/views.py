@@ -7,6 +7,7 @@ from django.utils.http import url_has_allowed_host_and_scheme
 
 from .forms import EmpleadoForm, EmpleadoModificarForm
 from .models import Empleado
+from auditoria.servicios import instantanea, registrar
 from usuarios.models import Perfil
 from usuarios.seguridad import generar_clave_temporal, permiso_requerido
 
@@ -79,9 +80,12 @@ def alta_empleado(request):
 @permiso_requerido("empleados.gestionar")
 def editar_empleado(request, empleado_id):
 	empleado = get_object_or_404(Empleado, pk=empleado_id)
+	antes = instantanea(empleado)
 	form = EmpleadoModificarForm(request.POST or None, instance=empleado)
 	if request.method == "POST" and form.is_valid():
-		form.save()
+		with transaction.atomic():
+			form.save()
+			registrar(request.usuario, empleado, antes, "MODIFICACION", str(empleado))
 		messages.success(request, f"Guardaste los cambios de {empleado.nombre} {empleado.apellido}.")
 		return redirect("empleados:panel")
 	return render(
@@ -153,7 +157,9 @@ def dar_de_baja_empleado(request, empleado_id):
 		if empleado.pk in administradores and len(administradores) <= 1:
 			messages.error(request, "Es el único administrador activo. Para darlo de baja, primero asigná otro.")
 			return redirect(destino)
+		antes = instantanea(empleado)
 		empleado.dar_de_baja()
+		registrar(request.usuario, empleado, antes, "BAJA", str(empleado))
 	messages.success(request, f"Diste de baja a {empleado.nombre} {empleado.apellido}.")
 	return redirect(destino)
 
@@ -173,6 +179,8 @@ def reactivar_empleado(request, empleado_id):
 		if empleado.activo == "SI":
 			messages.info(request, f"{empleado.nombre} {empleado.apellido} ya estaba activo.")
 			return redirect(destino)
+		antes = instantanea(empleado)
 		empleado.reactivar()
+		registrar(request.usuario, empleado, antes, "REACTIVACION", str(empleado))
 	messages.success(request, f"Reactivaste a {empleado.nombre} {empleado.apellido}.")
 	return redirect(destino)

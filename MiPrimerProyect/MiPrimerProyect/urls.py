@@ -22,4 +22,5 @@ urlpatterns = [
     path('', include('usuarios.urls')),
     path('', include('miprimerapp.urls')),
     path('', include('alquileres.urls')),
+    path('', include('auditoria.urls')),
 ]
