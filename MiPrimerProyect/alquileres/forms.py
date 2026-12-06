@@ -4,7 +4,7 @@ from decimal import Decimal
 from django import forms
 from django.utils import timezone
 
-from miprimerapp.models import CategoriaVehiculo, Cliente, ContratoAlquiler, TelefonoCliente, Vehiculo
+from miprimerapp.models import NIVELES_COMBUSTIBLE, CategoriaVehiculo, Cliente, ContratoAlquiler, Pago, TelefonoCliente, Vehiculo
 
 MAX_DIAS = 90
 MAX_DESCUENTO = Decimal("30")
@@ -80,7 +80,8 @@ class CategoriaForm(forms.ModelForm):
 
 
 class VehiculoForm(forms.ModelForm):
-    ESTADOS_MANUALES = [e for e in Vehiculo.ESTADO_OPERATIVO if e[0] != "ALQUILADO"]
+    # "Alquilado" lo manejan el alquiler y la recepción; "En mantenimiento", el proceso de mantenimiento.
+    ESTADOS_MANUALES = [e for e in Vehiculo.ESTADO_OPERATIVO if e[0] in ("DISPONIBLE", "FUERA_DE_SERVICIO")]
 
     class Meta:
         model = Vehiculo
@@ -92,17 +93,27 @@ class VehiculoForm(forms.ModelForm):
             "id_categoria": "Categoría",
             "estado_operativo": "Estado operativo",
         }
-        help_texts = {"estado_operativo": "\"Alquilado\" lo asigna solo el proceso de alquiler."}
+        help_texts = {
+            "estado_operativo": "\"Alquilado\" lo asigna el proceso de alquiler y \"En mantenimiento\" el de mantenimiento."
+        }
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["id_categoria"].queryset = CategoriaVehiculo.objects.filter(estado="ACTIVO").order_by("nombre_categoria")
         self.fields["id_categoria"].empty_label = "Elegí una categoría"
-        if self.instance.pk and self.instance.estado_operativo == "ALQUILADO":
-            # Mientras esté alquilado no se puede cambiar su estado a mano.
+        en_proceso = self.instance.pk and (
+            self.instance.estado_operativo == "ALQUILADO"
+            or self.instance.mantenimientos.filter(estado="PENDIENTE").exists()
+        )
+        if en_proceso:
+            # Mientras esté alquilado o en un mantenimiento abierto no se puede cambiar su estado a mano.
             self.fields["estado_operativo"].disabled = True
         else:
-            self.fields["estado_operativo"].choices = self.ESTADOS_MANUALES
+            opciones = list(self.ESTADOS_MANUALES)
+            if self.instance.pk and self.instance.estado_operativo not in dict(opciones):
+                # Datos anteriores (ej.: "En mantenimiento" sin orden): se muestra para poder corregirlo.
+                opciones.append((self.instance.estado_operativo, self.instance.get_estado_operativo_display()))
+            self.fields["estado_operativo"].choices = opciones
 
     def clean_patente(self):
         patente = self.cleaned_data["patente"].upper().replace(" ", "")
@@ -191,4 +202,76 @@ class ConsultaAlquilerForm(forms.Form):
         desde, hasta = datos.get("fecha_desde"), datos.get("fecha_hasta")
         if desde and hasta and hasta < desde:
             self.add_error("fecha_hasta", "La fecha \"hasta\" no puede ser anterior a \"desde\".")
+        return datos
+
+
+# ---------------------------------------------------------------- Pagos, entrega y recepción
+class PagoForm(forms.Form):
+    importe = forms.DecimalField(label="Importe ($)", min_value=Decimal("0.01"), max_digits=12, decimal_places=2)
+    medio_pago = forms.ChoiceField(label="Medio de pago", choices=Pago.MEDIO_PAGO)
+    datos_tarjeta = forms.CharField(
+        label="Tarjeta: últimos 4 dígitos",
+        required=False,
+        max_length=4,
+        help_text="Solo con tarjeta. Nunca se guarda el número completo.",
+    )
+    comprobante_bancario = forms.CharField(
+        label="N.º de comprobante bancario",
+        required=False,
+        max_length=100,
+        help_text="Solo con transferencia.",
+    )
+
+    def clean(self):
+        datos = super().clean()
+        medio = datos.get("medio_pago")
+        tarjeta = (datos.get("datos_tarjeta") or "").strip()
+        if medio == "TARJETA" and not (len(tarjeta) == 4 and tarjeta.isdigit()):
+            self.add_error("datos_tarjeta", "Indicá los últimos 4 dígitos de la tarjeta.")
+        if medio == "TRANSFERENCIA" and not (datos.get("comprobante_bancario") or "").strip():
+            self.add_error("comprobante_bancario", "Indicá el número de comprobante de la transferencia.")
+        datos["datos_tarjeta"] = tarjeta
+        return datos
+
+
+class EntregaForm(forms.Form):
+    kilometraje = forms.IntegerField(label="Kilometraje", min_value=0)
+    nivel_combustible = forms.ChoiceField(label="Nivel de combustible", choices=NIVELES_COMBUSTIBLE, initial="LLENO")
+    estado_vehiculo = forms.CharField(
+        label="Estado del vehículo",
+        max_length=255,
+        initial="Sin daños",
+        help_text="Daños o detalles que el cliente acepta al retirar.",
+    )
+
+
+class RecepcionForm(forms.Form):
+    kilometraje = forms.IntegerField(label="Kilometraje", min_value=0)
+    nivel_combustible = forms.ChoiceField(label="Nivel de combustible", choices=NIVELES_COMBUSTIBLE, initial="LLENO")
+    estado_vehiculo = forms.CharField(label="Estado del vehículo", max_length=255, initial="Sin daños")
+    informe_devolucion = forms.CharField(
+        label="Informe de devolución",
+        required=False,
+        widget=forms.Textarea(attrs={"rows": 3}),
+        help_text="Daños, faltantes o fallas detectadas.",
+    )
+    otros_cargos = forms.DecimalField(
+        label="Otros cargos ($, IVA incluido)",
+        required=False,
+        min_value=0,
+        max_digits=12,
+        decimal_places=2,
+        initial=0,
+        help_text="Combustible faltante, daños, limpieza. La demora se calcula sola.",
+    )
+    requiere_mantenimiento = forms.BooleanField(
+        label="Enviar a mantenimiento (correctivo)",
+        required=False,
+        help_text="El vehículo queda en mantenimiento y no se puede alquilar hasta que se finalice.",
+    )
+
+    def clean(self):
+        datos = super().clean()
+        if datos.get("requiere_mantenimiento") and not (datos.get("informe_devolucion") or "").strip():
+            self.add_error("informe_devolucion", "Describí la falla para enviar el vehículo a mantenimiento.")
         return datos

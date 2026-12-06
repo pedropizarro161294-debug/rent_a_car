@@ -4,19 +4,15 @@
 <section class="page-heading">
 	<div>
 		<p class="eyebrow">Alquileres / Detalle</p>
-		<h1>Alquiler {{ contrato.numero_contrato }} <span class="badge {% if contrato.estado == 'ANULADO' %}anulado{% elif contrato.estado == 'FINALIZADO' %}finalizado{% endif %}">{{ contrato.get_estado_display }}</span></h1>
+		<h1>Alquiler {{ contrato.numero_contrato }} <span class="badge {% if contrato.estado == 'ANULADO' %}anulado{% elif contrato.estado == 'FINALIZADO' %}finalizado{% elif contrato.estado == 'EN_CURSO' %}alquilado{% endif %}">{{ contrato.get_estado_display }}</span></h1>
 		<p class="muted">Registrado el {{ contrato.fecha_contrato|date:"d/m/Y H:i" }} por {{ contrato.id_empleado.apellido }}, {{ contrato.id_empleado.nombre }} ({{ contrato.id_empleado.nombre_usuario }}).</p>
 	</div>
 	<div class="actions">
 		<a class="button secondary" href="{% url 'alquileres:consulta' %}">Volver</a>
 		{% if "alquileres.comprobante" in permisos %}<a class="button secondary" href="{% url 'alquileres:comprobante' contrato.pk %}" target="_blank">Comprobante / PDF</a>{% endif %}
 		{% if "auditoria.consultar" in permisos %}<a class="button secondary" href="{% url 'auditoria:consulta' %}?tabla=contrato_alquiler&amp;registro={{ contrato.pk }}">Auditoría</a>{% endif %}
-		{% if contrato.estado == "CONFIRMADO" %}
-			{% if "alquileres.finalizar" in permisos %}
-			<form method="post" action="{% url 'alquileres:finalizar' contrato.pk %}">{% csrf_token %}<button class="button" type="submit">Finalizar (devolución)</button></form>
-			{% endif %}
-			{% if "alquileres.anular" in permisos %}<a class="button danger" href="{% url 'alquileres:anular' contrato.pk %}">Anular</a>{% endif %}
-		{% endif %}
+		{% if contrato.estado != "ANULADO" and contrato.saldo > 0 and "pagos.registrar" in permisos %}<a class="button" href="{% url 'alquileres:registrar_pago' contrato.pk %}">Registrar pago</a>{% endif %}
+		{% if contrato.estado == "CONFIRMADO" and "alquileres.anular" in permisos %}<a class="button danger" href="{% url 'alquileres:anular' contrato.pk %}">Anular</a>{% endif %}
 	</div>
 </section>
 
@@ -27,6 +23,14 @@
 		<div><span>Devolución</span><strong>{{ contrato.fecha_fin|date:"d/m/Y" }}</strong></div>
 		<div><span>Días</span><strong>{{ contrato.cantidad_dias }}</strong></div>
 	</div>
+	{% if contrato.estado != "ANULADO" %}
+	<div class="ficha">
+		<div><span>Total a pagar</span><strong>${{ contrato.total_a_pagar|floatformat:"2g" }}</strong>{% if contrato.total_recargos %}Incluye recargos por ${{ contrato.total_recargos|floatformat:"2g" }}{% endif %}</div>
+		<div><span>Pagado</span><strong>${{ contrato.total_pagado|floatformat:"2g" }}</strong></div>
+		<div><span>Saldo</span><strong>${{ contrato.saldo|floatformat:"2g" }}</strong>{% if contrato.saldo > 0 and contrato.estado == "CONFIRMADO" %}Se paga antes de la entrega{% endif %}</div>
+		<div><span>Siguiente paso</span><strong>{% if contrato.estado == "CONFIRMADO" %}{% if contrato.saldo > 0 %}Cobrar{% else %}Entregar vehículos{% endif %}{% elif contrato.estado == "EN_CURSO" %}Recibir vehículos{% elif contrato.saldo > 0 %}Cobrar recargos{% else %}Ninguno{% endif %}</strong></div>
+	</div>
+	{% endif %}
 	{% if contrato.condiciones %}<p class="section-title"><b>Observaciones:</b> {{ contrato.condiciones }}</p>{% endif %}
 	{% if contrato.fecha_finalizacion %}<p class="section-title"><b>Finalizado:</b> {{ contrato.fecha_finalizacion|date:"d/m/Y H:i" }}</p>{% endif %}
 	{% if contrato.estado == "ANULADO" %}
@@ -40,23 +44,63 @@
 <h2 class="section-title">Vehículos alquilados</h2>
 <section class="table-wrap">
 	<table>
-		<thead><tr><th>Patente</th><th>Vehículo</th><th>Categoría</th><th class="num">Tarifa diaria</th><th class="num">Días</th><th class="num">Subtotal</th></tr></thead>
+		<thead><tr><th>Patente</th><th>Vehículo</th><th>Categoría</th><th class="num">Tarifa diaria</th><th class="num">Días</th><th class="num">Subtotal</th><th>Entrega</th><th>Devolución</th></tr></thead>
 		<tbody>
-		{% for d in detalles %}
+		{% for r in renglones %}
 		<tr>
-			<td><span class="person">{{ d.id_vehiculo.patente }}</span></td>
-			<td>{{ d.id_vehiculo.marca }} {{ d.id_vehiculo.modelo }}</td>
-			<td>{{ d.id_vehiculo.id_categoria.nombre_categoria }}</td>
-			<td class="num">${{ d.tarifa_diaria|floatformat:"2g" }}</td>
-			<td class="num">{{ d.cantidad_dias }}</td>
-			<td class="num">${{ d.subtotal|floatformat:"2g" }}</td>
+			<td><span class="person">{{ r.vehiculo.patente }}</span></td>
+			<td>{{ r.vehiculo.marca }} {{ r.vehiculo.modelo }}</td>
+			<td>{{ r.vehiculo.id_categoria.nombre_categoria }}</td>
+			<td class="num">${{ r.detalle.tarifa_diaria|floatformat:"2g" }}</td>
+			<td class="num">{{ r.detalle.cantidad_dias }}</td>
+			<td class="num">${{ r.detalle.subtotal|floatformat:"2g" }}</td>
+			<td>
+				{% if r.entrega %}
+					{{ r.entrega.fecha_entrega|date:"d/m/Y H:i" }} · {{ r.entrega.kilometraje }} km · {{ r.entrega.get_nivel_combustible_display }}<br><span class="muted">{{ r.entrega.estado_vehiculo }} ({{ r.entrega.id_empleado.nombre_usuario }})</span>
+				{% elif contrato.estado == "CONFIRMADO" or contrato.estado == "EN_CURSO" %}
+					{% if "alquileres.entregar" in permisos %}<a class="button secondary" href="{% url 'alquileres:entregar' contrato.pk r.vehiculo.pk %}">Entregar</a>{% else %}Pendiente{% endif %}
+				{% else %}—{% endif %}
+			</td>
+			<td>
+				{% if r.recepcion %}
+					{{ r.recepcion.fecha_recepcion|date:"d/m/Y H:i" }} · {{ r.recepcion.kilometraje }} km · {{ r.recepcion.get_nivel_combustible_display }}<br><span class="muted">{{ r.recepcion.estado_vehiculo }} ({{ r.recepcion.id_empleado.nombre_usuario }})</span>
+					{% if r.recepcion.importe_recargo %}<br>Recargo ${{ r.recepcion.importe_recargo|floatformat:"2g" }}{% if r.recepcion.dias_demora %} ({{ r.recepcion.dias_demora }} día{{ r.recepcion.dias_demora|pluralize }} de demora){% endif %}{% endif %}
+					{% with m=r.recepcion.mantenimientos.first %}{% if m %}<br><span class="badge inactive">Enviado a mantenimiento</span>{% if "mantenimiento.gestionar" in permisos %} <a href="{% url 'mantenimiento:detalle' m.pk %}">Ver orden {{ m.pk }}</a>{% endif %}{% endif %}{% endwith %}
+				{% elif r.entrega %}
+					{% if "alquileres.finalizar" in permisos %}<a class="button" href="{% url 'alquileres:recibir' contrato.pk r.vehiculo.pk %}">Recibir</a>{% else %}Pendiente{% endif %}
+				{% else %}—{% endif %}
+			</td>
 		</tr>
 		{% endfor %}
-		<tr><td colspan="5" class="num">Subtotal</td><td class="num">${{ contrato.subtotal|floatformat:"2g" }}</td></tr>
-		<tr><td colspan="5" class="num">Descuento ({{ contrato.porcentaje_descuento|floatformat:"-2" }}%)</td><td class="num">-${{ contrato.importe_descuento|floatformat:"2g" }}</td></tr>
-		<tr><td colspan="5" class="num">IVA</td><td class="num">${{ contrato.importe_iva|floatformat:"2g" }}</td></tr>
-		<tr><td colspan="5" class="num"><b>Total</b></td><td class="num"><b>${{ contrato.monto_total|floatformat:"2g" }}</b></td></tr>
+		<tr><td colspan="5" class="num">Subtotal</td><td class="num">${{ contrato.subtotal|floatformat:"2g" }}</td><td colspan="2"></td></tr>
+		<tr><td colspan="5" class="num">Descuento ({{ contrato.porcentaje_descuento|floatformat:"-2" }}%)</td><td class="num">-${{ contrato.importe_descuento|floatformat:"2g" }}</td><td colspan="2"></td></tr>
+		<tr><td colspan="5" class="num">IVA</td><td class="num">${{ contrato.importe_iva|floatformat:"2g" }}</td><td colspan="2"></td></tr>
+		<tr><td colspan="5" class="num"><b>Total</b></td><td class="num"><b>${{ contrato.monto_total|floatformat:"2g" }}</b></td><td colspan="2"></td></tr>
 		</tbody>
 	</table>
 </section>
+
+<h2 class="section-title">Pagos</h2>
+{% if pagos %}
+<section class="table-wrap">
+	<table>
+		<thead><tr><th>Fecha</th><th>Medio</th><th>Referencia</th><th class="num">Importe</th><th>Registró</th><th>Estado</th><th><span class="sr-only">Acciones</span></th></tr></thead>
+		<tbody>
+		{% for p in pagos %}
+		<tr>
+			<td>{{ p.fecha_pago|date:"d/m/Y H:i" }}</td>
+			<td>{{ p.get_medio_pago_display }}</td>
+			<td>{% if p.datos_tarjeta %}Tarjeta terminada en {{ p.datos_tarjeta }}{% elif p.comprobante_bancario %}Comprobante {{ p.comprobante_bancario }}{% else %}—{% endif %}</td>
+			<td class="num">${{ p.importe|floatformat:"2g" }}</td>
+			<td>{{ p.id_empleado.nombre_usuario }}</td>
+			<td><span class="badge {% if p.estado == 'ANULADO' %}anulado{% endif %}">{{ p.get_estado_display }}</span></td>
+			<td>{% if p.estado == "REGISTRADO" and "pagos.anular" in permisos %}<a class="button danger" href="{% url 'alquileres:anular_pago' p.pk %}">Anular</a>{% endif %}</td>
+		</tr>
+		{% endfor %}
+		</tbody>
+	</table>
+</section>
+{% else %}
+<p class="muted section-title">Todavía no se registraron pagos.</p>
+{% endif %}
 {% endblock %}

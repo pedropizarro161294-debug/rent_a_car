@@ -198,25 +198,35 @@ class Reserva(models.Model):
 
 
 class Pago(models.Model):
+    """Pagos de un contrato de alquiler. Un contrato puede tener varios (seña, saldo, recargos).
+    El alquiler se paga por adelantado: la entrega del vehículo exige el saldo en cero."""
+
     MEDIO_PAGO = [
         ("EFECTIVO", "Efectivo"),
         ("TARJETA", "Tarjeta"),
         ("TRANSFERENCIA", "Transferencia"),
     ]
+    ESTADO_PAGO = [
+        ("REGISTRADO", "Registrado"),
+        ("ANULADO", "Anulado"),
+    ]
 
     id_pago = models.AutoField(db_column="ID_PAGO", primary_key=True)
-    id_reserva = models.ForeignKey(Reserva, models.PROTECT, db_column="ID_RESERVA", related_name="pagos")
+    id_contrato = models.ForeignKey("ContratoAlquiler", models.PROTECT, db_column="ID_CONTRATO", related_name="pagos")
+    # Usuario logueado que registra el cobro.
     id_empleado = models.ForeignKey(Empleado, models.PROTECT, db_column="ID_EMPLEADO", related_name="pagos")
     importe = models.DecimalField(db_column="IMPORTE", max_digits=12, decimal_places=2)
     medio_pago = models.CharField(db_column="MEDIO_PAGO", max_length=15, choices=MEDIO_PAGO)
+    # Solo los últimos 4 dígitos: nunca se guarda el número completo de la tarjeta.
     datos_tarjeta = models.CharField(db_column="DATOS_TARJETA", max_length=100, blank=True, null=True)
     comprobante_bancario = models.CharField(db_column="COMPROBANTE_BANCARIO", max_length=100, blank=True, null=True)
-    fecha_pago = models.DateField(db_column="FECHA_PAGO")
-    estado = models.CharField(db_column="ESTADO", max_length=15, default="REGISTRADO")
+    fecha_pago = models.DateTimeField(db_column="FECHA_PAGO", default=timezone.now)
+    estado = models.CharField(db_column="ESTADO", max_length=15, choices=ESTADO_PAGO, default="REGISTRADO")
 
     class Meta:
         managed = True
         db_table = "pago"
+        ordering = ["fecha_pago", "id_pago"]
 
     def __str__(self):
         return f"Pago {self.id_pago} - ${self.importe}"
@@ -227,6 +237,7 @@ class ContratoAlquiler(models.Model):
 
     ESTADO_CONTRATO = [
         ("CONFIRMADO", "Confirmado"),
+        ("EN_CURSO", "En curso"),
         ("FINALIZADO", "Finalizado"),
         ("ANULADO", "Anulado"),
     ]
@@ -272,6 +283,21 @@ class ContratoAlquiler(models.Model):
     def __str__(self):
         return f"Contrato {self.numero_contrato or self.id_contrato}"
 
+    # ---- Importes derivados (no se guardan: se calculan desde pagos y recepciones)
+    def total_recargos(self):
+        return self.recepciones.aggregate(t=models.Sum("importe_recargo"))["t"] or 0
+
+    def total_a_pagar(self):
+        return self.monto_total + self.total_recargos()
+
+    def total_pagado(self):
+        return self.pagos.filter(estado="REGISTRADO").aggregate(t=models.Sum("importe"))["t"] or 0
+
+    def saldo(self):
+        if self.estado == "ANULADO":
+            return 0
+        return self.total_a_pagar() - self.total_pagado()
+
 
 class DetalleContrato(models.Model):
     """Detalle del contrato: un renglón por cada vehículo alquilado."""
@@ -294,38 +320,56 @@ class DetalleContrato(models.Model):
         return f"{self.id_contrato} - {self.id_vehiculo}"
 
 
+NIVELES_COMBUSTIBLE = [
+    ("LLENO", "Lleno"),
+    ("3/4", "3/4"),
+    ("1/2", "1/2"),
+    ("1/4", "1/4"),
+    ("RESERVA", "Reserva"),
+]
+
+
 class Entrega(models.Model):
+    """Entrega de un vehículo del contrato al cliente (salida). Un registro por vehículo:
+    un contrato con 2 vehículos tiene 2 entregas. El cliente es el del contrato."""
+
     id_entrega = models.AutoField(db_column="ID_ENTREGA", primary_key=True)
-    # Relación 1:1 con el contrato: cada contrato tiene una sola entrega.
-    id_contrato = models.OneToOneField(ContratoAlquiler, models.PROTECT, db_column="ID_CONTRATO", related_name="entrega")
+    id_contrato = models.ForeignKey(ContratoAlquiler, models.PROTECT, db_column="ID_CONTRATO", related_name="entregas")
     id_vehiculo = models.ForeignKey(Vehiculo, models.PROTECT, db_column="ID_VEHICULO", related_name="entregas")
-    id_cliente = models.ForeignKey(Cliente, models.PROTECT, db_column="ID_CLIENTE", related_name="entregas")
     id_empleado = models.ForeignKey(Empleado, models.PROTECT, db_column="ID_EMPLEADO", related_name="entregas")
-    fecha_entrega = models.DateTimeField(db_column="FECHA_ENTREGA")
+    fecha_entrega = models.DateTimeField(db_column="FECHA_ENTREGA", default=timezone.now)
     kilometraje = models.PositiveIntegerField(db_column="KILOMETRAJE")
-    nivel_combustible = models.CharField(db_column="NIVEL_COMBUSTIBLE", max_length=20)
+    nivel_combustible = models.CharField(db_column="NIVEL_COMBUSTIBLE", max_length=20, choices=NIVELES_COMBUSTIBLE)
     estado_vehiculo = models.CharField(db_column="ESTADO_VEHICULO", max_length=255)
     estado = models.CharField(db_column="ESTADO", max_length=15, default="REALIZADA")
 
     class Meta:
         managed = True
         db_table = "entrega"
+        constraints = [
+            models.UniqueConstraint(fields=["id_contrato", "id_vehiculo"], name="uq_entrega_contrato_vehiculo"),
+        ]
 
     def __str__(self):
         return f"Entrega {self.id_entrega}"
 
 
 class Recepcion(models.Model):
+    """Recepción (devolución) de un vehículo entregado. Cuando se reciben todos los
+    vehículos del contrato, el contrato pasa a Finalizado."""
+
     id_recepcion = models.AutoField(db_column="ID_RECEPCION", primary_key=True)
-    # Relación 1:1 con el contrato: cada contrato finaliza en una sola recepción.
-    id_contrato = models.OneToOneField(ContratoAlquiler, models.PROTECT, db_column="ID_CONTRATO", related_name="recepcion")
+    id_contrato = models.ForeignKey(ContratoAlquiler, models.PROTECT, db_column="ID_CONTRATO", related_name="recepciones")
     id_vehiculo = models.ForeignKey(Vehiculo, models.PROTECT, db_column="ID_VEHICULO", related_name="recepciones")
     id_empleado = models.ForeignKey(Empleado, models.PROTECT, db_column="ID_EMPLEADO", related_name="recepciones")
-    fecha_recepcion = models.DateTimeField(db_column="FECHA_RECEPCION")
+    fecha_recepcion = models.DateTimeField(db_column="FECHA_RECEPCION", default=timezone.now)
     kilometraje = models.PositiveIntegerField(db_column="KILOMETRAJE")
-    nivel_combustible = models.CharField(db_column="NIVEL_COMBUSTIBLE", max_length=20)
+    nivel_combustible = models.CharField(db_column="NIVEL_COMBUSTIBLE", max_length=20, choices=NIVELES_COMBUSTIBLE)
     estado_vehiculo = models.CharField(db_column="ESTADO_VEHICULO", max_length=255)
     informe_devolucion = models.TextField(db_column="INFORME_DEVOLUCION", blank=True, null=True)
+    # Recargo por días de demora y otros cargos (combustible, daños). Suma al saldo del contrato.
+    dias_demora = models.PositiveIntegerField(db_column="DIAS_DEMORA", default=0)
+    importe_recargo = models.DecimalField(db_column="IMPORTE_RECARGO", max_digits=12, decimal_places=2, default=0)
     estado = models.CharField(db_column="ESTADO", max_length=15, default="REALIZADA")
 
     class Meta:
@@ -333,30 +377,47 @@ class Recepcion(models.Model):
         db_table = "recepcion"
         verbose_name = "recepción"
         verbose_name_plural = "recepciones"
+        constraints = [
+            models.UniqueConstraint(fields=["id_contrato", "id_vehiculo"], name="uq_recepcion_contrato_vehiculo"),
+        ]
 
     def __str__(self):
         return f"Recepción {self.id_recepcion}"
 
 
 class Mantenimiento(models.Model):
+    """Orden de mantenimiento de un vehículo. Mientras está Pendiente el vehículo queda
+    En mantenimiento (no se puede alquilar). Al finalizarla pasa al historial."""
+
     TIPO_MANTENIMIENTO = [
         ("PREVENTIVO", "Preventivo"),
         ("CORRECTIVO", "Correctivo"),
+    ]
+    ESTADO_MANTENIMIENTO = [
+        ("PENDIENTE", "Pendiente"),
+        ("FINALIZADO", "Finalizado"),
     ]
 
     id_mantenimiento = models.AutoField(db_column="ID_MANTENIMIENTO", primary_key=True)
     id_vehiculo = models.ForeignKey(Vehiculo, models.PROTECT, db_column="ID_VEHICULO", related_name="mantenimientos")
     id_empleado = models.ForeignKey(Empleado, models.PROTECT, db_column="ID_EMPLEADO", related_name="mantenimientos")
+    # Si nace de una devolución con fallas, queda ligado a esa recepción.
+    id_recepcion = models.ForeignKey(
+        Recepcion, models.PROTECT, db_column="ID_RECEPCION", related_name="mantenimientos", blank=True, null=True
+    )
     tipo_mantenimiento = models.CharField(db_column="TIPO_MANTENIMIENTO", max_length=15, choices=TIPO_MANTENIMIENTO)
     fecha_mantenimiento = models.DateField(db_column="FECHA_MANTENIMIENTO")
     reporte_falla = models.TextField(db_column="REPORTE_FALLA", blank=True, null=True)
     plan_mantenimiento = models.TextField(db_column="PLAN_MANTENIMIENTO", blank=True, null=True)
     descripcion = models.TextField(db_column="DESCRIPCION", blank=True, null=True)
-    estado = models.CharField(db_column="ESTADO", max_length=15, default="PENDIENTE")
+    costo = models.DecimalField(db_column="COSTO", max_digits=12, decimal_places=2, default=0)
+    fecha_finalizacion = models.DateTimeField(db_column="FECHA_FINALIZACION", blank=True, null=True)
+    estado = models.CharField(db_column="ESTADO", max_length=15, choices=ESTADO_MANTENIMIENTO, default="PENDIENTE")
 
     class Meta:
         managed = True
         db_table = "mantenimiento"
+        ordering = ["-fecha_mantenimiento", "-id_mantenimiento"]
 
     def __str__(self):
         return f"Mantenimiento {self.id_mantenimiento} - {self.id_vehiculo}"

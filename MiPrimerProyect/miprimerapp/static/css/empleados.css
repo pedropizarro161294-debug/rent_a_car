@@ -1167,3 +1167,30 @@ tbody tr:hover {
 .tabla-auditoria .valor-anterior { color: var(--coral); }
 .tabla-auditoria .valor-actual { color: var(--green); font-weight: 600; }
 .paginacion { display: flex; gap: 12px; align-items: center; justify-content: center; padding: 16px; }
+
+/* ---------- Pagos, entrega/recepción, mantenimiento y reportes ---------- */
+/* Con los menús nuevos, la barra pasa a dos renglones si no entra en uno. */
+nav {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    row-gap: 2px;
+    padding: 6px 0;
+}
+
+.campo label:has(input[type="checkbox"]) {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    cursor: pointer;
+}
+
+.campo label input[type="checkbox"] {
+    width: 18px;
+    height: 18px;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    flex: none;
+    box-shadow: none;
+    accent-color: var(--green);
+}

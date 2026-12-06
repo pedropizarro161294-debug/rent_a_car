@@ -1,4 +1,14 @@
-"""Lógica del proceso de alquiler.
+"""Lógica del proceso de alquiler y de los pasos que lo siguen.
+
+Circuito completo de un contrato:
+    1. Registrar el alquiler  -> contrato CONFIRMADO, vehículos ALQUILADO (reservados).
+    2. Registrar pagos        -> el saldo baja; la entrega exige saldo en cero.
+    3. Entregar cada vehículo -> contrato EN_CURSO.
+    4. Recibir cada vehículo  -> recargo por demora u otros cargos (suma al saldo);
+                                 el vehículo queda DISPONIBLE o EN_MANTENIMIENTO.
+       Cuando se reciben todos, el contrato pasa a FINALIZADO.
+    El alquiler solo se puede anular mientras está CONFIRMADO (nada entregado);
+    al anularlo se anulan sus pagos y se liberan los vehículos.
 
 Todas las operaciones que modifican varias tablas se hacen dentro de
 transaction.atomic(): si algo falla, no queda nada a medias (se revierte todo).
@@ -10,7 +20,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from auditoria.servicios import instantanea, registrar
-from miprimerapp.models import ContratoAlquiler, DetalleContrato, Vehiculo
+from miprimerapp.models import ContratoAlquiler, DetalleContrato, Entrega, Pago, Recepcion, Vehiculo
 
 TASA_IVA = Decimal("21")
 CENTAVOS = Decimal("0.01")
@@ -18,6 +28,15 @@ CENTAVOS = Decimal("0.01")
 
 def redondear(valor):
     return Decimal(valor).quantize(CENTAVOS, rounding=ROUND_HALF_UP)
+
+
+def pesos(valor):
+    """Importe con formato argentino: 1234.5 -> "1.234,50"."""
+    return f"{Decimal(valor):,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
+
+
+def miles(valor):
+    return f"{valor:,}".replace(",", ".")
 
 
 def calcular_dias(fecha_inicio, fecha_fin):
@@ -84,11 +103,12 @@ def registrar_alquiler(*, cliente, vehiculos, fecha_inicio, fecha_fin, porcentaj
             )
         # Actualiza la disponibilidad de los vehículos (y lo deja en el log de auditoría).
         for vehiculo in bloqueados:
-            _cambiar_estado_operativo(vehiculo, "ALQUILADO", usuario, f"Alquilado en el contrato {contrato.numero_contrato}")
+            cambiar_estado_operativo(vehiculo, "ALQUILADO", usuario, f"Alquilado en el contrato {contrato.numero_contrato}")
     return contrato
 
 
-def _cambiar_estado_operativo(vehiculo, nuevo, usuario, descripcion):
+def cambiar_estado_operativo(vehiculo, nuevo, usuario, descripcion):
+    """Cambia la disponibilidad del vehículo y lo deja en el log de auditoría."""
     antes = instantanea(vehiculo)
     vehiculo.estado_operativo = nuevo
     vehiculo.save(update_fields=["estado_operativo"])
@@ -99,14 +119,18 @@ def _liberar_vehiculos(contrato, usuario, motivo):
     ids = list(contrato.detalles.values_list("id_vehiculo", flat=True))
     vehiculos = Vehiculo.objects.select_for_update().filter(pk__in=ids, estado_operativo="ALQUILADO").order_by("pk")
     for vehiculo in vehiculos:
-        _cambiar_estado_operativo(vehiculo, "DISPONIBLE", usuario, f"{motivo} del contrato {contrato.numero_contrato}")
+        cambiar_estado_operativo(vehiculo, "DISPONIBLE", usuario, f"{motivo} del contrato {contrato.numero_contrato}")
+
+
+def _bloquear_contrato(contrato):
+    return ContratoAlquiler.objects.select_for_update().get(pk=contrato.pk)
 
 
 def anular_alquiler(contrato, *, motivo, usuario):
     with transaction.atomic():
-        contrato = ContratoAlquiler.objects.select_for_update().get(pk=contrato.pk)
+        contrato = _bloquear_contrato(contrato)
         if contrato.estado != "CONFIRMADO":
-            raise ValidationError("Solo se puede anular un alquiler confirmado.")
+            raise ValidationError("Solo se puede anular un alquiler confirmado (sin vehículos entregados).")
         motivo = (motivo or "").strip()
         if len(motivo) < 5:
             raise ValidationError("Indicá el motivo de la anulación (al menos 5 caracteres).")
@@ -117,20 +141,188 @@ def anular_alquiler(contrato, *, motivo, usuario):
         contrato.id_empleado_anulacion = usuario
         contrato.save(update_fields=["estado", "fecha_anulacion", "motivo_anulacion", "id_empleado_anulacion"])
         registrar(usuario, contrato, antes, "ANULACION", f"Anulación del contrato {contrato.numero_contrato}: {motivo}")
+        # Los pagos del contrato también se anulan (se devuelve el dinero al cliente).
+        for pago in contrato.pagos.select_for_update().filter(estado="REGISTRADO"):
+            _anular_pago(pago, usuario, f"Anulación del contrato {contrato.numero_contrato}")
         # Revierte el movimiento: los vehículos vuelven a estar disponibles.
         _liberar_vehiculos(contrato, usuario, "Anulación")
     return contrato
 
 
-def finalizar_alquiler(contrato, *, usuario):
+# ---------------------------------------------------------------- Pagos
+def registrar_pago(contrato, *, importe, medio_pago, datos_tarjeta, comprobante_bancario, usuario):
     with transaction.atomic():
-        contrato = ContratoAlquiler.objects.select_for_update().get(pk=contrato.pk)
-        if contrato.estado != "CONFIRMADO":
-            raise ValidationError("Solo se puede finalizar un alquiler confirmado.")
-        antes = instantanea(contrato)
-        contrato.estado = "FINALIZADO"
-        contrato.fecha_finalizacion = timezone.now()
-        contrato.save(update_fields=["estado", "fecha_finalizacion"])
-        registrar(usuario, contrato, antes, "FINALIZACION", f"Devolución de los vehículos del contrato {contrato.numero_contrato}")
-        _liberar_vehiculos(contrato, usuario, "Finalización")
-    return contrato
+        contrato = _bloquear_contrato(contrato)
+        if contrato.estado == "ANULADO":
+            raise ValidationError("No se pueden registrar pagos en un alquiler anulado.")
+        importe = redondear(importe)
+        saldo = redondear(contrato.saldo())
+        if importe <= 0:
+            raise ValidationError("El importe debe ser mayor que cero.")
+        if importe > saldo:
+            raise ValidationError(f"El importe supera el saldo pendiente (${pesos(saldo)}).")
+        if medio_pago == "TARJETA" and not (datos_tarjeta and len(datos_tarjeta) == 4 and datos_tarjeta.isdigit()):
+            raise ValidationError("Para pagos con tarjeta indicá los últimos 4 dígitos.")
+        if medio_pago == "TRANSFERENCIA" and not (comprobante_bancario or "").strip():
+            raise ValidationError("Para transferencias indicá el número de comprobante bancario.")
+        return Pago.objects.create(
+            id_contrato=contrato,
+            id_empleado=usuario,
+            importe=importe,
+            medio_pago=medio_pago,
+            datos_tarjeta=datos_tarjeta if medio_pago == "TARJETA" else None,
+            comprobante_bancario=comprobante_bancario.strip() if medio_pago == "TRANSFERENCIA" else None,
+            estado="REGISTRADO",
+        )
+
+
+def _anular_pago(pago, usuario, motivo):
+    antes = instantanea(pago)
+    pago.estado = "ANULADO"
+    pago.save(update_fields=["estado"])
+    registrar(usuario, pago, antes, "ANULACION", f"Anulación del pago {pago.pk} del contrato {pago.id_contrato.numero_contrato}: {motivo}")
+
+
+def anular_pago(pago, *, motivo, usuario):
+    with transaction.atomic():
+        pago = Pago.objects.select_for_update().select_related("id_contrato").get(pk=pago.pk)
+        if pago.estado != "REGISTRADO":
+            raise ValidationError("El pago ya está anulado.")
+        motivo = (motivo or "").strip()
+        if len(motivo) < 5:
+            raise ValidationError("Indicá el motivo de la anulación (al menos 5 caracteres).")
+        _anular_pago(pago, usuario, motivo)
+    return pago
+
+
+# ---------------------------------------------------------------- Entrega y recepción
+def ultimo_kilometraje(vehiculo):
+    """Último kilometraje registrado del vehículo (en una entrega o una recepción)."""
+    valores = [
+        Entrega.objects.filter(id_vehiculo=vehiculo).order_by("-fecha_entrega").values_list("kilometraje", flat=True).first(),
+        Recepcion.objects.filter(id_vehiculo=vehiculo).order_by("-fecha_recepcion").values_list("kilometraje", flat=True).first(),
+    ]
+    return max([v for v in valores if v is not None], default=0)
+
+
+def vehiculos_del_contrato(contrato):
+    """Renglones del contrato con su entrega y su recepción (si ya ocurrieron)."""
+    entregas = {e.id_vehiculo_id: e for e in contrato.entregas.select_related("id_empleado")}
+    recepciones = {r.id_vehiculo_id: r for r in contrato.recepciones.select_related("id_empleado")}
+    renglones = []
+    for detalle in contrato.detalles.select_related("id_vehiculo__id_categoria"):
+        renglones.append({
+            "detalle": detalle,
+            "vehiculo": detalle.id_vehiculo,
+            "entrega": entregas.get(detalle.id_vehiculo_id),
+            "recepcion": recepciones.get(detalle.id_vehiculo_id),
+        })
+    return renglones
+
+
+def _detalle_del_contrato(contrato, vehiculo):
+    detalle = contrato.detalles.filter(id_vehiculo=vehiculo).first()
+    if detalle is None:
+        raise ValidationError("El vehículo no pertenece a este alquiler.")
+    return detalle
+
+
+def registrar_entrega(contrato, vehiculo, *, kilometraje, nivel_combustible, estado_vehiculo, usuario):
+    with transaction.atomic():
+        contrato = _bloquear_contrato(contrato)
+        vehiculo = Vehiculo.objects.select_for_update().get(pk=vehiculo.pk)
+        if contrato.estado not in ("CONFIRMADO", "EN_CURSO"):
+            raise ValidationError("Solo se pueden entregar vehículos de un alquiler confirmado o en curso.")
+        _detalle_del_contrato(contrato, vehiculo)
+        if contrato.entregas.filter(id_vehiculo=vehiculo).exists():
+            raise ValidationError(f"El vehículo {vehiculo.patente} ya fue entregado.")
+        if timezone.localdate() < contrato.fecha_inicio:
+            raise ValidationError(f"La entrega se puede registrar desde la fecha de retiro ({contrato.fecha_inicio:%d/%m/%Y}).")
+        if redondear(contrato.saldo()) > 0:
+            raise ValidationError(f"El alquiler tiene saldo pendiente (${pesos(contrato.saldo())}). Registrá el pago antes de entregar.")
+        if vehiculo.estado_operativo != "ALQUILADO":
+            raise ValidationError(f"El vehículo {vehiculo.patente} no está reservado para este alquiler.")
+        minimo = ultimo_kilometraje(vehiculo)
+        if kilometraje < minimo:
+            raise ValidationError(f"El kilometraje no puede ser menor al último registrado ({miles(minimo)} km).")
+        entrega = Entrega.objects.create(
+            id_contrato=contrato,
+            id_vehiculo=vehiculo,
+            id_empleado=usuario,
+            kilometraje=kilometraje,
+            nivel_combustible=nivel_combustible,
+            estado_vehiculo=estado_vehiculo,
+        )
+        if contrato.estado == "CONFIRMADO":
+            antes = instantanea(contrato)
+            contrato.estado = "EN_CURSO"
+            contrato.save(update_fields=["estado"])
+            registrar(usuario, contrato, antes, "MODIFICACION", f"Entrega de {vehiculo.patente}: el contrato {contrato.numero_contrato} queda en curso")
+    return entrega
+
+
+def calcular_recargo_demora(tarifa_diaria, dias_demora):
+    """Cada día de demora se cobra a la tarifa diaria del contrato, más IVA (sin descuento)."""
+    neto = redondear(Decimal(tarifa_diaria) * dias_demora)
+    return redondear(neto + neto * TASA_IVA / 100)
+
+
+def registrar_recepcion(
+    contrato, vehiculo, *, kilometraje, nivel_combustible, estado_vehiculo, informe_devolucion,
+    otros_cargos, requiere_mantenimiento, usuario,
+):
+    # Import local para evitar dependencia circular (mantenimiento usa cambiar_estado_operativo).
+    from mantenimiento.servicios import registrar_mantenimiento
+
+    with transaction.atomic():
+        contrato = _bloquear_contrato(contrato)
+        vehiculo = Vehiculo.objects.select_for_update().get(pk=vehiculo.pk)
+        detalle = _detalle_del_contrato(contrato, vehiculo)
+        entrega = contrato.entregas.filter(id_vehiculo=vehiculo).first()
+        if contrato.estado != "EN_CURSO" or entrega is None:
+            raise ValidationError(f"El vehículo {vehiculo.patente} todavía no fue entregado.")
+        if contrato.recepciones.filter(id_vehiculo=vehiculo).exists():
+            raise ValidationError(f"El vehículo {vehiculo.patente} ya fue recibido.")
+        if kilometraje < entrega.kilometraje:
+            raise ValidationError(f"El kilometraje no puede ser menor al de la entrega ({miles(entrega.kilometraje)} km).")
+        otros_cargos = redondear(otros_cargos or 0)
+        if otros_cargos < 0:
+            raise ValidationError("Los otros cargos no pueden ser negativos.")
+        if requiere_mantenimiento and not (informe_devolucion or "").strip():
+            raise ValidationError("Describí la falla en el informe para enviar el vehículo a mantenimiento.")
+
+        dias_demora = max((timezone.localdate() - contrato.fecha_fin).days, 0)
+        recargo = calcular_recargo_demora(detalle.tarifa_diaria, dias_demora) + otros_cargos
+        recepcion = Recepcion.objects.create(
+            id_contrato=contrato,
+            id_vehiculo=vehiculo,
+            id_empleado=usuario,
+            kilometraje=kilometraje,
+            nivel_combustible=nivel_combustible,
+            estado_vehiculo=estado_vehiculo,
+            informe_devolucion=(informe_devolucion or "").strip() or None,
+            dias_demora=dias_demora,
+            importe_recargo=recargo,
+        )
+
+        if requiere_mantenimiento:
+            registrar_mantenimiento(
+                vehiculo,
+                tipo="CORRECTIVO",
+                fecha=timezone.localdate(),
+                reporte_falla=recepcion.informe_devolucion,
+                plan="",
+                usuario=usuario,
+                recepcion=recepcion,
+            )
+        else:
+            cambiar_estado_operativo(vehiculo, "DISPONIBLE", usuario, f"Devolución del contrato {contrato.numero_contrato}")
+
+        # Si ya se recibieron todos los vehículos, el alquiler termina.
+        if contrato.recepciones.count() == contrato.detalles.count():
+            antes = instantanea(contrato)
+            contrato.estado = "FINALIZADO"
+            contrato.fecha_finalizacion = timezone.now()
+            contrato.save(update_fields=["estado", "fecha_finalizacion"])
+            registrar(usuario, contrato, antes, "FINALIZACION", f"Devolución de los vehículos del contrato {contrato.numero_contrato}")
+    return recepcion

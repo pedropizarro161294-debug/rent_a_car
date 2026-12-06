@@ -7,6 +7,8 @@ from .models import LogAuditoria
 TABLAS = [
     ("", "Todas"),
     ("contrato_alquiler", "Alquileres (contrato_alquiler)"),
+    ("pago", "Pagos"),
+    ("mantenimiento", "Mantenimientos"),
     ("vehiculo", "Vehículos"),
     ("categoria_vehiculo", "Categorías de vehículo"),
     ("cliente", "Clientes"),

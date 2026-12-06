@@ -1,0 +1,23 @@
+{% extends "empleados/base_empleados.html" %}
+{% block title %}Nuevo mantenimiento{% endblock %}
+{% block content %}
+<section class="page-heading">
+	<div>
+		<p class="eyebrow">Flota / Mantenimiento / Alta</p>
+		<h1>Nuevo mantenimiento</h1>
+		<p class="muted">Los vehículos alquilados no aparecen: entran a mantenimiento al registrar su devolución.</p>
+	</div>
+</section>
+<section class="form-panel">
+	<form method="post" novalidate>
+		{% csrf_token %}
+		{% if form.non_field_errors %}<div class="form-errors">{{ form.non_field_errors }}</div>{% endif %}
+		<div class="form-grid">
+			{% for field in form %}
+			<div class="campo{% if field.name == 'reporte_falla' or field.name == 'plan_mantenimiento' %} full{% endif %}">{{ field.label_tag }}{{ field }}{% if field.help_text %}<span class="helptext">{{ field.help_text }}</span>{% endif %}{{ field.errors }}</div>
+			{% endfor %}
+		</div>
+		<div class="form-actions"><a class="button secondary" href="{% url 'mantenimiento:consulta' %}">Cancelar</a><button class="button" type="submit">Registrar mantenimiento</button></div>
+	</form>
+</section>
+{% endblock %}

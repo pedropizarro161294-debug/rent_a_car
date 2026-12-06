@@ -23,4 +23,6 @@ urlpatterns = [
     path('', include('miprimerapp.urls')),
     path('', include('alquileres.urls')),
     path('', include('auditoria.urls')),
+    path('', include('mantenimiento.urls')),
+    path('', include('reportes.urls')),
 ]

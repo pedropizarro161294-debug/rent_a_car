@@ -50,6 +50,8 @@ INSTALLED_APPS = [
     'usuarios',
     'alquileres',
     'auditoria',
+    'mantenimiento',
+    'reportes',
 ]
 
 MIDDLEWARE = [

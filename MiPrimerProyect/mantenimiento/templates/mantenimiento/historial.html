@@ -1,0 +1,51 @@
+{% extends "empleados/base_empleados.html" %}
+{% block title %}Historial {{ vehiculo.patente }}{% endblock %}
+{% block content %}
+<section class="page-heading">
+	<div>
+		<p class="eyebrow">Flota / Vehículos / Historial</p>
+		<h1>{{ vehiculo.patente }} · {{ vehiculo.marca }} {{ vehiculo.modelo }} <span class="badge {% if vehiculo.estado_operativo == 'ALQUILADO' %}alquilado{% elif vehiculo.estado_operativo != 'DISPONIBLE' %}inactive{% endif %}">{{ vehiculo.get_estado_operativo_display }}</span></h1>
+		<p class="muted">{{ vehiculo.id_categoria.nombre_categoria }} · Último kilometraje registrado: {{ ultimo_km }} km · Costo total de mantenimiento: ${{ costo_total|floatformat:"2g" }}</p>
+	</div>
+	<div class="actions">
+		<a class="button secondary" href="{% url 'alquileres:vehiculos' %}">Volver</a>
+		{% if vehiculo.estado == "ACTIVO" and vehiculo.estado_operativo != "ALQUILADO" %}<a class="button" href="{% url 'mantenimiento:registrar' %}?vehiculo={{ vehiculo.pk }}">Nuevo mantenimiento</a>{% endif %}
+	</div>
+</section>
+
+{% if pendientes %}
+<h2 class="section-title">Mantenimientos pendientes</h2>
+<section class="table-wrap">
+	<table>
+		<thead><tr><th>N.º</th><th>Fecha</th><th>Tipo</th><th>Falla / plan</th><th><span class="sr-only">Acciones</span></th></tr></thead>
+		<tbody>{% for m in pendientes %}
+		<tr><td>{{ m.pk }}</td><td>{{ m.fecha_mantenimiento|date:"d/m/Y" }}</td><td>{{ m.get_tipo_mantenimiento_display }}</td><td>{{ m.reporte_falla|default:m.plan_mantenimiento|default:"—" }}</td><td><a class="button secondary" href="{% url 'mantenimiento:detalle' m.pk %}">Finalizar</a></td></tr>
+		{% endfor %}</tbody>
+	</table>
+</section>
+{% endif %}
+
+<h2 class="section-title">Historial de mantenimiento</h2>
+{% if historial %}
+<section class="table-wrap">
+	<table>
+		<thead><tr><th>Fecha</th><th>Orden</th><th>Detalle</th><th>Registró</th></tr></thead>
+		<tbody>{% for h in historial %}
+		<tr><td>{{ h.fecha|date:"d/m/Y" }}</td><td><a href="{% url 'mantenimiento:detalle' h.id_mantenimiento.pk %}">{{ h.id_mantenimiento.pk }}</a></td><td>{{ h.detalle }}</td><td>{{ h.id_mantenimiento.id_empleado.nombre_usuario }}</td></tr>
+		{% endfor %}</tbody>
+	</table>
+</section>
+{% else %}<p class="muted section-title">Sin mantenimientos finalizados.</p>{% endif %}
+
+<h2 class="section-title">Alquileres</h2>
+{% if alquileres %}
+<section class="table-wrap">
+	<table>
+		<thead><tr><th>N.º</th><th>Cliente</th><th>Período</th><th class="num">Subtotal</th><th>Estado</th></tr></thead>
+		<tbody>{% for d in alquileres %}
+		<tr><td><a href="{% url 'alquileres:detalle' d.id_contrato.pk %}">{{ d.id_contrato.numero_contrato }}</a></td><td>{{ d.id_contrato.id_cliente.apellido }}, {{ d.id_contrato.id_cliente.nombre }}</td><td>{{ d.id_contrato.fecha_inicio|date:"d/m/Y" }} al {{ d.id_contrato.fecha_fin|date:"d/m/Y" }}</td><td class="num">${{ d.subtotal|floatformat:"2g" }}</td><td>{{ d.id_contrato.get_estado_display }}</td></tr>
+		{% endfor %}</tbody>
+	</table>
+</section>
+{% else %}<p class="muted section-title">Todavía no se alquiló.</p>{% endif %}
+{% endblock %}
