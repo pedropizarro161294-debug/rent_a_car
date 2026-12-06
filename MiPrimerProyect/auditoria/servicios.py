@@ -45,7 +45,11 @@ def instantanea(objeto, **extra):
     for campo in objeto._meta.concrete_fields:
         if isinstance(campo, models.AutoField) or campo.primary_key:
             continue
-        datos[campo.column] = _texto(getattr(objeto, campo.attname))
+        valor = getattr(objeto, campo.attname)
+        if campo.is_relation and valor is not None:
+            # Para las claves foráneas se guarda el ID y a quién corresponde: "3 - Pizarro, Pedro".
+            valor = f"{valor} - {getattr(objeto, campo.name)}"
+        datos[campo.column] = _texto(valor)
     for nombre, valor in extra.items():
         datos[nombre.upper()] = _texto(valor)
     return datos

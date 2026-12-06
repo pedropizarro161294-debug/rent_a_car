@@ -47,7 +47,7 @@ class AuditoriaTests(TestCase):
         antes, ahora = json.loads(log.valores_anteriores), json.loads(log.valores_actuales)
         self.assertEqual((antes["ESTADO"], ahora["ESTADO"]), ("CONFIRMADO", "ANULADO"))
         self.assertEqual(ahora["MOTIVO_ANULACION"], "Cliente desistió")
-        self.assertEqual(ahora["ID_EMPLEADO_ANULACION"], str(self.admin.pk))
+        self.assertEqual(ahora["ID_EMPLEADO_ANULACION"], f"{self.admin.pk} - {self.admin}")
         self.assertEqual(LogAuditoria.objects.filter(tabla="vehiculo", id_empleado=self.admin).count(), 1)
 
     def test_finalizacion_queda_auditada(self):
