@@ -49,6 +49,7 @@ INSTALLED_APPS = [
     'miprimerapp.apps.MiprimerappConfig',
     'usuarios',
     'alquileres',
+    'auditoria',
 ]
 
 MIDDLEWARE = [

@@ -9,6 +9,7 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.utils import timezone
 
+from auditoria.servicios import instantanea, registrar
 from miprimerapp.models import ContratoAlquiler, DetalleContrato, Vehiculo
 
 TASA_IVA = Decimal("21")
@@ -81,16 +82,24 @@ def registrar_alquiler(*, cliente, vehiculos, fecha_inicio, fecha_fin, porcentaj
                 cantidad_dias=dias,
                 subtotal=subtotal,
             )
-        # Actualiza la disponibilidad de los vehículos.
-        Vehiculo.objects.filter(pk__in=ids).update(estado_operativo="ALQUILADO")
+        # Actualiza la disponibilidad de los vehículos (y lo deja en el log de auditoría).
+        for vehiculo in bloqueados:
+            _cambiar_estado_operativo(vehiculo, "ALQUILADO", usuario, f"Alquilado en el contrato {contrato.numero_contrato}")
     return contrato
 
 
-def _liberar_vehiculos(contrato):
+def _cambiar_estado_operativo(vehiculo, nuevo, usuario, descripcion):
+    antes = instantanea(vehiculo)
+    vehiculo.estado_operativo = nuevo
+    vehiculo.save(update_fields=["estado_operativo"])
+    registrar(usuario, vehiculo, antes, "MODIFICACION", descripcion)
+
+
+def _liberar_vehiculos(contrato, usuario, motivo):
     ids = list(contrato.detalles.values_list("id_vehiculo", flat=True))
-    Vehiculo.objects.select_for_update().filter(pk__in=ids, estado_operativo="ALQUILADO").update(
-        estado_operativo="DISPONIBLE"
-    )
+    vehiculos = Vehiculo.objects.select_for_update().filter(pk__in=ids, estado_operativo="ALQUILADO").order_by("pk")
+    for vehiculo in vehiculos:
+        _cambiar_estado_operativo(vehiculo, "DISPONIBLE", usuario, f"{motivo} del contrato {contrato.numero_contrato}")
 
 
 def anular_alquiler(contrato, *, motivo, usuario):
@@ -101,13 +110,15 @@ def anular_alquiler(contrato, *, motivo, usuario):
         motivo = (motivo or "").strip()
         if len(motivo) < 5:
             raise ValidationError("Indicá el motivo de la anulación (al menos 5 caracteres).")
+        antes = instantanea(contrato)
         contrato.estado = "ANULADO"
         contrato.fecha_anulacion = timezone.now()
         contrato.motivo_anulacion = motivo
         contrato.id_empleado_anulacion = usuario
         contrato.save(update_fields=["estado", "fecha_anulacion", "motivo_anulacion", "id_empleado_anulacion"])
+        registrar(usuario, contrato, antes, "ANULACION", f"Anulación del contrato {contrato.numero_contrato}: {motivo}")
         # Revierte el movimiento: los vehículos vuelven a estar disponibles.
-        _liberar_vehiculos(contrato)
+        _liberar_vehiculos(contrato, usuario, "Anulación")
     return contrato
 
 
@@ -116,8 +127,10 @@ def finalizar_alquiler(contrato, *, usuario):
         contrato = ContratoAlquiler.objects.select_for_update().get(pk=contrato.pk)
         if contrato.estado != "CONFIRMADO":
             raise ValidationError("Solo se puede finalizar un alquiler confirmado.")
+        antes = instantanea(contrato)
         contrato.estado = "FINALIZADO"
         contrato.fecha_finalizacion = timezone.now()
         contrato.save(update_fields=["estado", "fecha_finalizacion"])
-        _liberar_vehiculos(contrato)
+        registrar(usuario, contrato, antes, "FINALIZACION", f"Devolución de los vehículos del contrato {contrato.numero_contrato}")
+        _liberar_vehiculos(contrato, usuario, "Finalización")
     return contrato

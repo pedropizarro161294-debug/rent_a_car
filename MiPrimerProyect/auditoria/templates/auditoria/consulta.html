@@ -1,0 +1,58 @@
+{% extends "empleados/base_empleados.html" %}
+{% block title %}Log de auditoría{% endblock %}
+{% block content %}
+<section class="page-heading">
+	<div>
+		<p class="eyebrow">Auditoría / Consulta</p>
+		<h1>Log de auditoría</h1>
+		<p class="muted">Cada modificación, baja o anulación queda registrada con los valores anteriores, los actuales, la fecha y hora, y el usuario.</p>
+	</div>
+</section>
+<form class="toolbar" method="get" novalidate>
+	<div class="field narrow">{{ form.fecha_desde.label_tag }}{{ form.fecha_desde }}{{ form.fecha_desde.errors }}</div>
+	<div class="field narrow">{{ form.fecha_hasta.label_tag }}{{ form.fecha_hasta }}{{ form.fecha_hasta.errors }}</div>
+	<div class="field">{{ form.tabla.label_tag }}{{ form.tabla }}</div>
+	<div class="field narrow">{{ form.accion.label_tag }}{{ form.accion }}</div>
+	<div class="field">{{ form.usuario.label_tag }}{{ form.usuario }}</div>
+	<div class="field narrow">{{ form.registro.label_tag }}{{ form.registro }}</div>
+	<button class="button" type="submit">Filtrar</button>
+	{% if filtrado %}<a class="button secondary" href="{% url 'auditoria:consulta' %}">Limpiar</a>{% endif %}
+</form>
+{% if pagina.object_list %}
+<section class="table-wrap">
+	<div class="table-count">{{ pagina.paginator.count }} registro{{ pagina.paginator.count|pluralize }}</div>
+	<table class="tabla-auditoria">
+		<thead><tr><th>Fecha y hora</th><th>Usuario</th><th>Entidad</th><th class="num">ID</th><th>Acción</th><th>Campo</th><th>Valor anterior</th><th>Valor actual</th></tr></thead>
+		<tbody>
+		{% for r in pagina.object_list %}
+		{% with cambios=r.cambios %}
+		{% for campo, antes, ahora in cambios %}
+		<tr{% if forloop.first %} class="inicio-registro"{% endif %}>
+			{% if forloop.first %}
+			<td rowspan="{{ cambios|length }}">{{ r.fecha_hora|date:"d/m/Y H:i:s" }}</td>
+			<td rowspan="{{ cambios|length }}">{{ r.id_empleado.nombre_usuario|default:"(sistema)" }}</td>
+			<td rowspan="{{ cambios|length }}">{{ r.tabla }}{% if r.descripcion %}<br><small class="muted">{{ r.descripcion }}</small>{% endif %}</td>
+			<td class="num" rowspan="{{ cambios|length }}">{{ r.id_registro }}</td>
+			<td rowspan="{{ cambios|length }}"><span class="badge {% if r.accion == 'ANULACION' or r.accion == 'BAJA' %}anulado{% elif r.accion == 'FINALIZACION' %}finalizado{% endif %}">{{ r.get_accion_display }}</span></td>
+			{% endif %}
+			<td><code>{{ campo }}</code></td>
+			<td class="valor-anterior">{{ antes|default_if_none:"—" }}</td>
+			<td class="valor-actual">{{ ahora|default_if_none:"—" }}</td>
+		</tr>
+		{% endfor %}
+		{% endwith %}
+		{% endfor %}
+		</tbody>
+	</table>
+	{% if pagina.has_other_pages %}
+	<nav class="paginacion" aria-label="Páginas">
+		{% if pagina.has_previous %}<a class="button secondary" href="?{{ filtros }}&pagina={{ pagina.previous_page_number }}">Anterior</a>{% endif %}
+		<span>Página {{ pagina.number }} de {{ pagina.paginator.num_pages }}</span>
+		{% if pagina.has_next %}<a class="button secondary" href="?{{ filtros }}&pagina={{ pagina.next_page_number }}">Siguiente</a>{% endif %}
+	</nav>
+	{% endif %}
+</section>
+{% else %}
+<section class="empty-state"><p class="eyebrow">Sin resultados</p><h2>No hay registros de auditoría</h2><p>{% if filtrado %}Probá con otros filtros.{% else %}Todavía no se modificó ni anuló ningún registro.{% endif %}</p></section>
+{% endif %}
+{% endblock %}

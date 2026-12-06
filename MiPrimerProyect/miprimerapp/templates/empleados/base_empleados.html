@@ -21,6 +21,7 @@
                 {% if "clientes.gestionar" in permisos %}<a href="{% url 'alquileres:clientes' %}" {% if request.resolver_match.url_name|slice:":7" == 'cliente' %}aria-current="page"{% endif %}>Clientes</a>{% endif %}
                 {% if "vehiculos.gestionar" in permisos %}<a href="{% url 'alquileres:vehiculos' %}" {% if request.resolver_match.url_name|slice:":8" == 'vehiculo' %}aria-current="page"{% endif %}>Vehículos</a>
                 <a href="{% url 'alquileres:categorias' %}" {% if request.resolver_match.url_name|slice:":9" == 'categoria' %}aria-current="page"{% endif %}>Categorías</a>{% endif %}
+                {% if "auditoria.consultar" in permisos %}<a href="{% url 'auditoria:consulta' %}" {% if request.resolver_match.app_name == 'auditoria' %}aria-current="page"{% endif %}>Auditoría</a>{% endif %}
                 {% if "usuarios.restablecer_clave" in permisos %}<a href="{% url 'restablecer_clave' %}" {% if request.resolver_match.url_name == 'restablecer_clave' %}aria-current="page"{% endif %}>Restablecer clave</a>{% endif %}
                 {% endif %}
                 {% if usuario_logueado %}<a href="{% url 'logout' %}">Salir ({{ usuario_logueado.nombre_usuario }})</a>{% endif %}
