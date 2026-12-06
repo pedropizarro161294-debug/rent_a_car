@@ -1177,7 +1177,20 @@ nav {
     padding: 6px 0;
 }
 
+.campo label:has(input[type="checkbox"]) {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    cursor: pointer;
+}
+
 .campo label input[type="checkbox"] {
-    width: auto;
-    margin-right: 6px;
+    width: 18px;
+    height: 18px;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    flex: none;
+    box-shadow: none;
+    accent-color: var(--green);
 }
