@@ -132,14 +132,6 @@ class AnulacionYPermisosTests(BaseAlquiler):
         self.assertEqual(self.v1.estado_operativo, "DISPONIBLE")
         self.assertTrue(ContratoAlquiler.objects.filter(pk=self.contrato.pk).exists())  # no se borra
 
-    def test_finalizar_libera_vehiculos(self):
-        ingresar(self.client, self.empleado.nombre_usuario)
-        self.client.post(reverse("alquileres:finalizar", args=[self.contrato.pk]))
-        self.contrato.refresh_from_db()
-        self.assertEqual(self.contrato.estado, "FINALIZADO")
-        self.v1.refresh_from_db()
-        self.assertEqual(self.v1.estado_operativo, "DISPONIBLE")
-
     def test_consulta_filtra_y_comprobante(self):
         ingresar(self.client, self.empleado.nombre_usuario)
         r = self.client.get(reverse("alquileres:consulta"), {"estado": "CONFIRMADO", "cliente": self.cliente.pk})

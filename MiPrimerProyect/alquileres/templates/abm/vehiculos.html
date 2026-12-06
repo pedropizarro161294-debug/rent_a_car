@@ -5,7 +5,7 @@
 	<div>
 		<p class="eyebrow">Flota / Vehículos</p>
 		<h1>Vehículos</h1>
-		<p class="muted">El estado "Alquilado" lo pone y lo quita el proceso de alquiler.</p>
+		<p class="muted">"Alquilado" lo ponen el alquiler y la devolución; "En mantenimiento", el proceso de mantenimiento.</p>
 	</div>
 	<a class="button" href="{% url 'alquileres:vehiculo_alta' %}"><span aria-hidden="true">＋</span> Nuevo vehículo</a>
 </section>
@@ -40,6 +40,7 @@
 			<td><span class="badge {% if v.estado == 'INACTIVO' %}inactive{% endif %}">{{ v.get_estado_display }}</span></td>
 			<td><div class="actions">
 				<a class="button secondary" href="{% url 'alquileres:vehiculo_editar' v.pk %}">Editar</a>
+				{% if "mantenimiento.gestionar" in permisos %}<a class="button secondary" href="{% url 'mantenimiento:historial' v.pk %}">Historial</a>{% endif %}
 				<form method="post" action="{% url 'alquileres:vehiculo_estado' v.pk %}">{% csrf_token %}
 					<button class="button {% if v.estado == 'ACTIVO' %}danger{% else %}secondary{% endif %}" type="submit">{% if v.estado == 'ACTIVO' %}Dar de baja{% else %}Reactivar{% endif %}</button>
 				</form>

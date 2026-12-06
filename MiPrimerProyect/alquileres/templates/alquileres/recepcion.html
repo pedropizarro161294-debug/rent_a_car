@@ -1,0 +1,34 @@
+{% extends "empleados/base_empleados.html" %}
+{% block title %}Recepción de vehículo{% endblock %}
+{% block content %}
+<section class="page-heading">
+	<div>
+		<p class="eyebrow">Alquileres / Recepción</p>
+		<h1>Recibir {{ vehiculo.patente }} · {{ contrato.numero_contrato }}</h1>
+		<p class="muted">{{ vehiculo.marca }} {{ vehiculo.modelo }} · Cliente {{ contrato.id_cliente.apellido }}, {{ contrato.id_cliente.nombre }} · Devolución pactada {{ contrato.fecha_fin|date:"d/m/Y" }}</p>
+	</div>
+</section>
+<section class="form-panel">
+	<div class="ficha">
+		<div><span>Salió el</span><strong>{{ entrega.fecha_entrega|date:"d/m/Y H:i" }}</strong></div>
+		<div><span>Kilometraje de salida</span><strong>{{ entrega.kilometraje }} km</strong></div>
+		<div><span>Combustible de salida</span><strong>{{ entrega.get_nivel_combustible_display }}</strong></div>
+		<div><span>Estado de salida</span><strong>{{ entrega.estado_vehiculo }}</strong></div>
+	</div>
+	{% if dias_demora %}
+	<p class="notice">Se devuelve con <b>{{ dias_demora }} día{{ dias_demora|pluralize }} de demora</b>: se suma un recargo de ${{ recargo_demora|floatformat:"2g" }} (tarifa diaria + IVA) al saldo del alquiler.</p>
+	{% else %}
+	<p class="notice">Se devuelve en término: no hay recargo por demora.</p>
+	{% endif %}
+	<form method="post" novalidate>
+		{% csrf_token %}
+		{% if form.non_field_errors %}<div class="form-errors">{{ form.non_field_errors }}</div>{% endif %}
+		<div class="form-grid">
+			{% for field in form %}
+			<div class="campo{% if field.name == 'informe_devolucion' or field.name == 'estado_vehiculo' or field.name == 'requiere_mantenimiento' %} full{% endif %}">{% if field.name == 'requiere_mantenimiento' %}<label>{{ field }} {{ field.label }}</label>{% else %}{{ field.label_tag }}{{ field }}{% endif %}{% if field.help_text %}<span class="helptext">{{ field.help_text }}</span>{% endif %}{{ field.errors }}</div>
+			{% endfor %}
+		</div>
+		<div class="form-actions"><a class="button secondary" href="{% url 'alquileres:detalle' contrato.pk %}">Volver</a><button class="button" type="submit">Registrar devolución</button></div>
+	</form>
+</section>
+{% endblock %}

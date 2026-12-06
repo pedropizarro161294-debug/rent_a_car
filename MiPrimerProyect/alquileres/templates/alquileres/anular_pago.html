@@ -1,0 +1,19 @@
+{% extends "empleados/base_empleados.html" %}
+{% block title %}Anular pago{% endblock %}
+{% block content %}
+<section class="page-heading">
+	<div>
+		<p class="eyebrow">Alquileres / Pagos / Anulación</p>
+		<h1>Anular pago de ${{ pago.importe|floatformat:"2g" }}</h1>
+		<p class="muted">Alquiler {{ contrato.numero_contrato }} · {{ contrato.id_cliente.apellido }}, {{ contrato.id_cliente.nombre }} · {{ pago.get_medio_pago_display }} del {{ pago.fecha_pago|date:"d/m/Y H:i" }}</p>
+	</div>
+</section>
+<section class="form-panel">
+	<p class="notice">El pago no se borra: queda como Anulado y el importe vuelve al saldo del alquiler. La anulación queda en el log de auditoría con el motivo y tu usuario.</p>
+	<form method="post" novalidate>
+		{% csrf_token %}
+		<div class="form-grid"><div class="campo full">{{ form.motivo.label_tag }}{{ form.motivo }}{{ form.motivo.errors }}</div></div>
+		<div class="form-actions"><a class="button secondary" href="{% url 'alquileres:detalle' contrato.pk %}">Volver</a><button class="button danger" type="submit">Confirmar anulación</button></div>
+	</form>
+</section>
+{% endblock %}

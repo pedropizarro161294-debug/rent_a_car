@@ -189,6 +189,9 @@ def vehiculo_estado(request, pk):
     if vehiculo.estado == "ACTIVO" and vehiculo.estado_operativo == "ALQUILADO":
         messages.error(request, "No se puede dar de baja un vehículo que está alquilado.")
         return redirect("alquileres:vehiculos")
+    if vehiculo.estado == "ACTIVO" and vehiculo.mantenimientos.filter(estado="PENDIENTE").exists():
+        messages.error(request, "Primero finalizá el mantenimiento pendiente del vehículo.")
+        return redirect("alquileres:vehiculos")
     if vehiculo.estado == "INACTIVO" and vehiculo.id_categoria.estado != "ACTIVO":
         messages.error(request, "Primero reactivá la categoría del vehículo.")
         return redirect("alquileres:vehiculos")

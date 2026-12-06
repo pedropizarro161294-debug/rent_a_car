@@ -34,7 +34,7 @@
 			<td class="num">{{ c.total_vehiculos }}</td>
 			<td class="num">${{ c.monto_total|floatformat:"2g" }}</td>
 			<td>{{ c.id_empleado.nombre_usuario }}</td>
-			<td><span class="badge {% if c.estado == 'ANULADO' %}anulado{% elif c.estado == 'FINALIZADO' %}finalizado{% endif %}">{{ c.get_estado_display }}</span></td>
+			<td><span class="badge {% if c.estado == 'ANULADO' %}anulado{% elif c.estado == 'FINALIZADO' %}finalizado{% elif c.estado == 'EN_CURSO' %}alquilado{% endif %}">{{ c.get_estado_display }}</span></td>
 			<td><div class="actions">
 				<a class="button secondary" href="{% url 'alquileres:detalle' c.pk %}">Ver detalle</a>
 				{% if "alquileres.comprobante" in permisos %}<a class="button secondary" href="{% url 'alquileres:comprobante' c.pk %}" target="_blank">Comprobante</a>{% endif %}

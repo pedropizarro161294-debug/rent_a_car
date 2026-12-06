@@ -1,0 +1,45 @@
+{% extends "empleados/base_empleados.html" %}
+{% block title %}Mantenimiento {{ m.pk }}{% endblock %}
+{% block content %}
+<section class="page-heading">
+	<div>
+		<p class="eyebrow">Flota / Mantenimiento / Detalle</p>
+		<h1>Mantenimiento {{ m.pk }} <span class="badge {% if m.estado == 'FINALIZADO' %}finalizado{% else %}alquilado{% endif %}">{{ m.get_estado_display }}</span></h1>
+		<p class="muted">Registrado por {{ m.id_empleado.apellido }}, {{ m.id_empleado.nombre }} ({{ m.id_empleado.nombre_usuario }}).</p>
+	</div>
+	<div class="actions">
+		<a class="button secondary" href="{% url 'mantenimiento:consulta' %}">Volver</a>
+		<a class="button secondary" href="{% url 'mantenimiento:historial' m.id_vehiculo.pk %}">Historial del vehículo</a>
+		{% if "auditoria.consultar" in permisos %}<a class="button secondary" href="{% url 'auditoria:consulta' %}?tabla=mantenimiento&amp;registro={{ m.pk }}">Auditoría</a>{% endif %}
+	</div>
+</section>
+<section class="form-panel wide">
+	<div class="ficha">
+		<div><span>Vehículo</span><strong>{{ m.id_vehiculo.patente }}</strong>{{ m.id_vehiculo.marca }} {{ m.id_vehiculo.modelo }}</div>
+		<div><span>Tipo</span><strong>{{ m.get_tipo_mantenimiento_display }}</strong></div>
+		<div><span>Fecha</span><strong>{{ m.fecha_mantenimiento|date:"d/m/Y" }}</strong></div>
+		<div><span>Origen</span><strong>{% if m.id_recepcion %}<a href="{% url 'alquileres:detalle' m.id_recepcion.id_contrato.pk %}">Devolución {{ m.id_recepcion.id_contrato.numero_contrato }}</a>{% else %}Orden manual{% endif %}</strong>{% if m.id_recepcion %}{{ m.id_recepcion.id_contrato.id_cliente.apellido }}, {{ m.id_recepcion.id_contrato.id_cliente.nombre }}{% endif %}</div>
+	</div>
+	{% if m.reporte_falla %}<p class="section-title"><b>Reporte de falla:</b> {{ m.reporte_falla }}</p>{% endif %}
+	{% if m.plan_mantenimiento %}<p class="section-title"><b>Plan:</b> {{ m.plan_mantenimiento }}</p>{% endif %}
+	{% if m.estado == "FINALIZADO" %}
+	<p class="section-title"><b>Trabajo realizado:</b> {{ m.descripcion }}</p>
+	<p class="section-title"><b>Costo:</b> ${{ m.costo|floatformat:"2g" }} · <b>Finalizado:</b> {{ m.fecha_finalizacion|date:"d/m/Y H:i" }}</p>
+	{% endif %}
+</section>
+{% if m.estado == "PENDIENTE" %}
+<h2 class="section-title">Finalizar mantenimiento</h2>
+<section class="form-panel">
+	<p class="notice">Al finalizarlo, queda en el historial del vehículo y el vehículo vuelve a estar disponible para alquilar (si no tiene otro mantenimiento pendiente).</p>
+	<form method="post" novalidate>
+		{% csrf_token %}
+		{% if form.non_field_errors %}<div class="form-errors">{{ form.non_field_errors }}</div>{% endif %}
+		<div class="form-grid">
+			<div class="campo full">{{ form.descripcion.label_tag }}{{ form.descripcion }}{{ form.descripcion.errors }}</div>
+			<div class="campo">{{ form.costo.label_tag }}{{ form.costo }}{{ form.costo.errors }}</div>
+		</div>
+		<div class="form-actions"><button class="button" type="submit">Finalizar mantenimiento</button></div>
+	</form>
+</section>
+{% endif %}
+{% endblock %}
