@@ -22,10 +22,11 @@
                 {% if "vehiculos.gestionar" in permisos %}<a href="{% url 'alquileres:vehiculos' %}" {% if request.resolver_match.url_name|slice:":8" == 'vehiculo' %}aria-current="page"{% endif %}>Vehículos</a>
                 <a href="{% url 'alquileres:categorias' %}" {% if request.resolver_match.url_name|slice:":9" == 'categoria' %}aria-current="page"{% endif %}>Categorías</a>{% endif %}
                 {% if "mantenimiento.gestionar" in permisos %}<a href="{% url 'mantenimiento:consulta' %}" {% if request.resolver_match.app_name == 'mantenimiento' %}aria-current="page"{% endif %}>Mantenimiento</a>{% endif %}
-                {% if "reportes.consultar" in permisos %}<a href="{% url 'reportes:tablero' %}" {% if request.resolver_match.app_name == 'reportes' %}aria-current="page"{% endif %}>Reportes</a>{% endif %}
+                {% if "reportes.consultar" in permisos %}<a href="{% url 'reportes:tablero' %}" {% if request.resolver_match.app_name == 'reportes' %}aria-current="page"{% endif %}>Reportes</a>{% elif "reportes.consolidados" in permisos %}<a href="{% url 'reportes:ranking_clientes' %}" {% if request.resolver_match.app_name == 'reportes' %}aria-current="page"{% endif %}>Reportes</a>{% endif %}
                 {% if "auditoria.consultar" in permisos %}<a href="{% url 'auditoria:consulta' %}" {% if request.resolver_match.app_name == 'auditoria' %}aria-current="page"{% endif %}>Auditoría</a>{% endif %}
                 {% if "usuarios.restablecer_clave" in permisos %}<a href="{% url 'restablecer_clave' %}" {% if request.resolver_match.url_name == 'restablecer_clave' %}aria-current="page"{% endif %}>Restablecer clave</a>{% endif %}
                 {% endif %}
+                {% if usuario_logueado and not usuario_logueado.debe_cambiar_clave %}<a class="campana" href="{% url 'notificaciones:bandeja' %}" title="Notificaciones" {% if request.resolver_match.app_name == 'notificaciones' %}aria-current="page"{% endif %}><span aria-hidden="true">&#128276;</span> Avisos{% if notificaciones_no_leidas %}<span class="contador" aria-label="{{ notificaciones_no_leidas }} sin leer">{{ notificaciones_no_leidas }}</span>{% endif %}</a>{% endif %}
                 {% if usuario_logueado %}<a href="{% url 'logout' %}">Salir ({{ usuario_logueado.nombre_usuario }})</a>{% endif %}
             </nav>
         </div>

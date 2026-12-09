@@ -1,0 +1,36 @@
+{% extends "empleados/base_empleados.html" %}
+{% block title %}Configuración de alertas{% endblock %}
+{% block content %}
+<section class="page-heading">
+	<div>
+		<p class="eyebrow">Alertas / Configuración</p>
+		<h1>Parámetros de las reglas</h1>
+		<p class="muted">Los umbrales de cada regla se guardan en la tabla <code>configuracion</code>. Última evaluación diaria: {{ ultima|default:"nunca" }}.</p>
+	</div>
+	<div class="actions">
+		<form method="post" action="{% url 'notificaciones:evaluar' %}">{% csrf_token %}<button class="button" type="submit">Evaluar reglas ahora</button></form>
+		<a class="button secondary" href="{% url 'notificaciones:bandeja' %}">Ir a la bandeja</a>
+	</div>
+</section>
+<form method="post" novalidate>
+	{% csrf_token %}
+	{{ formset.management_form }}
+	{% if formset.non_form_errors %}<div class="form-errors">{{ formset.non_form_errors }}</div>{% endif %}
+	<section class="table-wrap">
+		<table>
+			<thead><tr><th>Parámetro</th><th>Descripción</th><th>Tipo</th><th>Valor</th></tr></thead>
+			<tbody>
+			{% for f in formset %}
+			<tr>
+				<td><code>{{ f.instance.clave }}</code>{% for oculto in f.hidden_fields %}{{ oculto }}{% endfor %}</td>
+				<td>{{ f.instance.descripcion }}</td>
+				<td>{{ f.instance.get_tipo_valor_display }}</td>
+				<td>{{ f.valor }}{{ f.valor.errors }}</td>
+			</tr>
+			{% endfor %}
+			</tbody>
+		</table>
+	</section>
+	<div class="form-actions"><button class="button" type="submit">Guardar parámetros</button></div>
+</form>
+{% endblock %}

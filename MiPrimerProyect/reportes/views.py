@@ -1,12 +1,15 @@
 """Reportes de gestión: toman los datos que generan todos los procesos
 (alquiler, pagos, entrega/recepción y mantenimiento) para un período."""
 from django.db.models import Count, Q, Sum
+from django.core.paginator import Paginator
 from django.shortcuts import render
+from django.utils import timezone
 
 from miprimerapp.models import ContratoAlquiler, DetalleContrato, Mantenimiento, Pago, Recepcion, Vehiculo
 from usuarios.seguridad import permiso_requerido
 
-from .forms import PeriodoForm
+from . import consolidados
+from .forms import DeudoresForm, PeriodoForm, RankingClientesForm, RentabilidadForm
 
 
 @permiso_requerido("reportes.consultar")
@@ -94,3 +97,57 @@ def tablero(request):
             "mant_vehiculo": mant_vehiculo,
         },
     )
+
+
+# ---------------------------------------------------------------- Parcial 2: reportes consolidados
+FILAS_POR_PAGINA = 10
+
+
+def _consolidado(request, form, reporte, nombre_url):
+    """Muestra el reporte en una grilla paginada con totales al pie, o la versión para
+    exportar a PDF (?exportar=pdf) con encabezado institucional y pie con filtros,
+    usuario, fecha y hora."""
+    filtros = request.GET.copy()
+    filtros.pop("pagina", None)
+    filtros.pop("exportar", None)
+    contexto = {
+        "form": form,
+        "reporte": reporte,
+        "nombre_url": nombre_url,
+        "filtros": filtros.urlencode(),
+        "filtros_texto": form.filtros_aplicados(),
+        "generado": timezone.localtime(),
+    }
+    if request.GET.get("exportar") == "pdf":
+        return render(request, "reportes/consolidado_pdf.html", contexto)
+    contexto["pagina"] = Paginator(reporte.filas, FILAS_POR_PAGINA).get_page(request.GET.get("pagina"))
+    return render(request, "reportes/consolidado.html", contexto)
+
+
+def _filtro(form, nombre):
+    return form.cleaned_data.get(nombre) if form.is_valid() else None
+
+
+@permiso_requerido("reportes.consolidados")
+def ranking_clientes(request):
+    form = RankingClientesForm(request.GET or None)
+    desde, hasta = form.periodo()
+    reporte = consolidados.ranking_clientes(desde, hasta, _filtro(form, "estado") or "")
+    return _consolidado(request, form, reporte, "reportes:ranking_clientes")
+
+
+@permiso_requerido("reportes.consolidados")
+def deudores(request):
+    form = DeudoresForm(request.GET or None)
+    desde, hasta = form.periodo()
+    reporte = consolidados.deudores(desde, hasta, _filtro(form, "tramo") or "")
+    return _consolidado(request, form, reporte, "reportes:deudores")
+
+
+# Reporte sensible (costos y márgenes): solo perfiles con reportes.rentabilidad (Administrador).
+@permiso_requerido("reportes.rentabilidad")
+def rentabilidad(request):
+    form = RentabilidadForm(request.GET or None)
+    desde, hasta = form.periodo()
+    reporte = consolidados.rentabilidad_vehiculos(desde, hasta, _filtro(form, "categoria"))
+    return _consolidado(request, form, reporte, "reportes:rentabilidad")

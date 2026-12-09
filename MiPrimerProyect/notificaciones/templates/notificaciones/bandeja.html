@@ -1,0 +1,56 @@
+{% extends "empleados/base_empleados.html" %}
+{% block title %}Notificaciones{% endblock %}
+{% block content %}
+<section class="page-heading">
+	<div>
+		<p class="eyebrow">Alertas / Bandeja</p>
+		<h1>Notificaciones</h1>
+		<p class="muted">Avisos automáticos para el perfil {{ usuario_logueado.id_perfil.nombre_perfil }}: alquileres vencidos, saldos pendientes, vehículos demorados en mantenimiento y pagos inusuales.</p>
+	</div>
+	<div class="actions">
+		{% if notificaciones_no_leidas %}
+		<form method="post" action="{% url 'notificaciones:marcar_todas' %}">{% csrf_token %}<button class="button secondary" type="submit">Marcar todas como leídas</button></form>
+		{% endif %}
+		{% if "notificaciones.configurar" in permisos %}<a class="button secondary" href="{% url 'notificaciones:configuracion' %}">Configurar reglas</a>{% endif %}
+	</div>
+</section>
+<form class="toolbar" method="get" novalidate>
+	<div class="field narrow">{{ form.estado.label_tag }}{{ form.estado }}</div>
+	<div class="field">{{ form.tipo.label_tag }}{{ form.tipo }}</div>
+	<button class="button" type="submit">Filtrar</button>
+	{% if filtrado %}<a class="button secondary" href="{% url 'notificaciones:bandeja' %}">Limpiar</a>{% endif %}
+</form>
+{% if pagina.object_list %}
+<section class="table-wrap">
+	<div class="table-count">{{ pagina.paginator.count }} notificaci{{ pagina.paginator.count|pluralize:"ón,ones" }}</div>
+	<table class="tabla-notificaciones">
+		<thead><tr><th>Fecha</th><th>Tipo</th><th>Mensaje</th><th>Estado</th><th></th></tr></thead>
+		<tbody>
+		{% for n in pagina.object_list %}
+		<tr class="{% if not n.leida %}no-leida{% endif %}">
+			<td>{{ n.fecha|date:"d/m/Y H:i" }}</td>
+			<td><span class="badge alerta-{{ n.tipo|lower }}">{{ n.get_tipo_display }}</span></td>
+			<td>{{ n.mensaje }}{% if n.enviada_correo %}<br><small class="muted">También enviada por correo electrónico.</small>{% endif %}</td>
+			<td>{% if n.leida %}<span class="badge inactive">Leída</span><br><small class="muted">{{ n.fecha_lectura|date:"d/m/Y H:i" }}{% if n.id_empleado_lectura %} · {{ n.id_empleado_lectura.nombre_usuario }}{% endif %}</small>{% else %}<span class="badge">Nueva</span>{% endif %}</td>
+			<td class="actions">
+				<form method="post" action="{% url 'notificaciones:marcar_leida' n.pk %}">{% csrf_token %}
+					{% if n.enlace %}<button class="button secondary" name="ir" value="enlace" type="submit">Ver</button>{% endif %}
+					{% if not n.leida %}<button class="button secondary" type="submit">Marcar leída</button>{% endif %}
+				</form>
+			</td>
+		</tr>
+		{% endfor %}
+		</tbody>
+	</table>
+	{% if pagina.has_other_pages %}
+	<nav class="paginacion" aria-label="Páginas">
+		{% if pagina.has_previous %}<a class="button secondary" href="?{{ filtros }}&pagina={{ pagina.previous_page_number }}">Anterior</a>{% endif %}
+		<span>Página {{ pagina.number }} de {{ pagina.paginator.num_pages }}</span>
+		{% if pagina.has_next %}<a class="button secondary" href="?{{ filtros }}&pagina={{ pagina.next_page_number }}">Siguiente</a>{% endif %}
+	</nav>
+	{% endif %}
+</section>
+{% else %}
+<section class="empty-state"><p class="eyebrow">Sin notificaciones</p><h2>No hay avisos {% if filtrado %}con esos filtros{% else %}para tu perfil{% endif %}</h2><p>Las reglas se evalúan al registrar un pago y una vez por día.</p></section>
+{% endif %}
+{% endblock %}

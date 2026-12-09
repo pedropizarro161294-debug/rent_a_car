@@ -25,4 +25,5 @@ urlpatterns = [
     path('', include('auditoria.urls')),
     path('', include('mantenimiento.urls')),
     path('', include('reportes.urls')),
+    path('', include('notificaciones.urls')),
 ]

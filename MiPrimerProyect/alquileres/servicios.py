@@ -20,6 +20,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from auditoria.servicios import instantanea, registrar
+from notificaciones.reglas import regla_pago_inusual
 from miprimerapp.models import ContratoAlquiler, DetalleContrato, Entrega, Pago, Recepcion, Vehiculo
 
 TASA_IVA = Decimal("21")
@@ -165,7 +166,7 @@ def registrar_pago(contrato, *, importe, medio_pago, datos_tarjeta, comprobante_
             raise ValidationError("Para pagos con tarjeta indicá los últimos 4 dígitos.")
         if medio_pago == "TRANSFERENCIA" and not (comprobante_bancario or "").strip():
             raise ValidationError("Para transferencias indicá el número de comprobante bancario.")
-        return Pago.objects.create(
+        pago = Pago.objects.create(
             id_contrato=contrato,
             id_empleado=usuario,
             importe=importe,
@@ -174,6 +175,9 @@ def registrar_pago(contrato, *, importe, medio_pago, datos_tarjeta, comprobante_
             comprobante_bancario=comprobante_bancario.strip() if medio_pago == "TRANSFERENCIA" else None,
             estado="REGISTRADO",
         )
+        # Parcial 2 (M3): regla en tiempo real "pago inusual", una vez confirmado el pago.
+        transaction.on_commit(lambda: regla_pago_inusual(pago))
+        return pago
 
 
 def _anular_pago(pago, usuario, motivo):

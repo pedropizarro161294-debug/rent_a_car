@@ -9,6 +9,7 @@
 	</div>
 	<button class="button secondary" type="button" onclick="window.print()">Imprimir / PDF</button>
 </section>
+{% include "reportes/_menu.html" %}
 <form class="toolbar" method="get" novalidate>
 	<div class="field narrow">{{ form.fecha_desde.label_tag }}{{ form.fecha_desde }}{{ form.fecha_desde.errors }}</div>
 	<div class="field narrow">{{ form.fecha_hasta.label_tag }}{{ form.fecha_hasta }}{{ form.fecha_hasta.errors }}</div>
