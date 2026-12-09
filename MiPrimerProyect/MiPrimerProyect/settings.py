@@ -50,6 +50,9 @@ INSTALLED_APPS = [
     'usuarios',
     'alquileres',
     'auditoria',
+    'mantenimiento',
+    'reportes',
+    'notificaciones',
 ]
 
 MIDDLEWARE = [
@@ -76,6 +79,7 @@ TEMPLATES = [
                 'django.contrib.auth.context_processors.auth',
                 'django.contrib.messages.context_processors.messages',
                 'usuarios.seguridad.datos_usuario',
+                'notificaciones.contexto.notificaciones',
             ],
         },
     },
@@ -129,8 +133,33 @@ STATIC_URL = 'static/'
 # Email
 # https://docs.djangoproject.com/en/6.1/topics/email/#topic-email-configuration
 
-MAILERS = {
-    'default': {
-        'BACKEND': 'django.core.mail.backends.console.EmailBackend',
-    },
-}
+# Parcial 2 (M3): las alertas por correo salen por SMTP si se configuran estas variables
+# de entorno (p. ej. Gmail con contraseña de aplicación). Si no, se muestran en la consola.
+#   set SMTP_HOST=smtp.gmail.com  set SMTP_PORT=587  set SMTP_USUARIO=...  set SMTP_CLAVE=...
+import os  # noqa: E402
+
+# Dirección del sistema para los enlaces de los correos.
+SITIO_URL = os.environ.get("SITIO_URL", "http://127.0.0.1:8000")
+
+if os.environ.get("SMTP_HOST"):
+    MAILERS = {
+        'default': {
+            'BACKEND': 'django.core.mail.backends.smtp.EmailBackend',
+            'OPTIONS': {
+                'host': os.environ["SMTP_HOST"],
+                'port': int(os.environ.get("SMTP_PORT", "587")),
+                'username': os.environ.get("SMTP_USUARIO", ""),
+                'password': os.environ.get("SMTP_CLAVE", ""),
+                'use_tls': os.environ.get("SMTP_TLS", "1") == "1",
+                'timeout': 15,
+            },
+        },
+    }
+    DEFAULT_FROM_EMAIL = os.environ.get("SMTP_REMITENTE", os.environ.get("SMTP_USUARIO", "rentacar@localhost"))
+else:
+    MAILERS = {
+        'default': {
+            'BACKEND': 'django.core.mail.backends.console.EmailBackend',
+        },
+    }
+    DEFAULT_FROM_EMAIL = "Rent a Car <rentacar@localhost>"

@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>{{ reporte.titulo }} | Rent a Car</title>
+<style>
+	@page { size: A4 landscape; margin: 12mm 12mm 18mm; }
+	* { box-sizing: border-box; }
+	body { margin: 0; font: 12px/1.4 "Segoe UI", Arial, sans-serif; color: #172b2b; background: #eef1ec; }
+	.hoja { width: 297mm; margin: 20px auto; padding: 12mm; background: #fff; box-shadow: 0 6px 24px rgba(0,0,0,.08); }
+	.barra { display: flex; justify-content: center; gap: 10px; margin: 16px 0 0; }
+	.barra button, .barra a { padding: 9px 16px; border: 0; border-radius: 6px; background: #176b55; color: #fff; font: inherit; font-weight: 700; cursor: pointer; text-decoration: none; }
+	.barra a { background: #667776; }
+	header { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #172b2b; padding-bottom: 10px; }
+	.logo { display: flex; align-items: center; gap: 10px; }
+	.logo span { width: 40px; height: 40px; display: grid; place-items: center; border-radius: 9px; background: #c9e265; font-weight: 900; font-size: 16px; }
+	.marca { font-size: 20px; font-weight: 800; }
+	.marca small { display: block; font-size: 11px; font-weight: 400; color: #667776; }
+	.titulo { text-align: right; }
+	.titulo b { display: block; font-size: 17px; }
+	.titulo small { color: #667776; }
+	.resumen { display: flex; gap: 10px; margin: 12px 0; }
+	.resumen div { flex: 1; padding: 8px 10px; border: 1px solid #dfe6df; border-radius: 6px; }
+	.resumen span { display: block; color: #667776; font-size: 10px; text-transform: uppercase; }
+	.resumen strong { font-size: 15px; }
+	table { width: 100%; border-collapse: collapse; margin-top: 8px; }
+	th, td { padding: 5px 6px; border-bottom: 1px solid #dfe6df; text-align: left; }
+	th { background: #f4f6f1; font-size: 10px; text-transform: uppercase; letter-spacing: .03em; }
+	thead { display: table-header-group; }
+	tr { page-break-inside: avoid; }
+	tfoot td { border-top: 2px solid #172b2b; font-weight: 800; background: #f4f6f1; }
+	.num { text-align: right; }
+	.resultado-negativo { color: #913b2c; }
+	.nota { margin-top: 10px; color: #667776; font-size: 11px; }
+	footer { margin-top: 16px; padding-top: 8px; border-top: 1px solid #172b2b; display: flex; justify-content: space-between; gap: 20px; color: #445; font-size: 10.5px; }
+	@media print {
+		body { background: #fff; }
+		.hoja { margin: 0; width: auto; box-shadow: none; padding: 0; }
+		.barra { display: none; }
+		footer { position: fixed; bottom: -12mm; left: 0; right: 0; background: #fff; }
+	}
+</style>
+</head>
+<body>
+<div class="barra"><button type="button" onclick="window.print()">Imprimir / Guardar como PDF</button><a href="{% url nombre_url %}?{{ filtros }}">Volver al reporte</a></div>
+<div class="hoja">
+	<header>
+		<div class="logo"><span>RN</span><div class="marca">Rent a Car<small>Alquiler de autos y camionetas 4x4 · Sistema de gestión</small></div></div>
+		<div class="titulo"><small>Reporte consolidado</small><b>{{ reporte.titulo }}</b><small>Procesos: {{ reporte.procesos }}</small></div>
+	</header>
+	{% if reporte.resumen %}<div class="resumen">{% for titulo, valor, detalle in reporte.resumen %}<div><span>{{ titulo }}</span><strong>{{ valor }}</strong><br><small>{{ detalle }}</small></div>{% endfor %}</div>{% endif %}
+	<table>
+		<thead><tr>{% for c in reporte.columnas %}<th{% if c.num %} class="num"{% endif %}>{{ c.titulo }}</th>{% endfor %}</tr></thead>
+		<tbody>
+		{% for fila in reporte.filas %}
+		<tr>{% for c in fila %}<td class="{% if c.num %}num {% endif %}{{ c.cls }}">{{ c.t }}</td>{% endfor %}</tr>
+		{% empty %}
+		<tr><td colspan="{{ reporte.columnas|length }}">No hay datos para los filtros elegidos.</td></tr>
+		{% endfor %}
+		</tbody>
+		<tfoot><tr>{% for c in reporte.totales %}<td class="{% if c.num %}num{% endif %}">{{ c.t }}</td>{% endfor %}</tr></tfoot>
+	</table>
+	<p class="nota">{{ reporte.nota }}</p>
+	<footer>
+		<div><b>Filtros aplicados:</b> {{ filtros_texto }}</div>
+		<div style="text-align:right; white-space:nowrap"><b>Usuario:</b> {{ usuario_logueado.nombre_usuario }} ({{ usuario_logueado.id_perfil.nombre_perfil }})<br><b>Generado:</b> {{ generado|date:"d/m/Y H:i:s" }}</div>
+	</footer>
+</div>
+<script>window.addEventListener("load", function () { if (!location.hash.includes("sin-imprimir")) setTimeout(function () { window.print(); }, 300); });</script>
+</body>
+</html>

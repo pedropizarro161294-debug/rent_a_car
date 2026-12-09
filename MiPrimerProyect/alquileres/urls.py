@@ -10,7 +10,10 @@ urlpatterns = [
     path("alquileres/nuevo/", views.registrar, name="registrar"),
     path("alquileres/<int:pk>/", views.detalle, name="detalle"),
     path("alquileres/<int:pk>/anular/", views.anular, name="anular"),
-    path("alquileres/<int:pk>/finalizar/", views.finalizar, name="finalizar"),
+    path("alquileres/<int:pk>/pagos/nuevo/", views.registrar_pago, name="registrar_pago"),
+    path("pagos/<int:pk>/anular/", views.anular_pago, name="anular_pago"),
+    path("alquileres/<int:pk>/entregar/<int:vehiculo_pk>/", views.entregar, name="entregar"),
+    path("alquileres/<int:pk>/recibir/<int:vehiculo_pk>/", views.recibir, name="recibir"),
     path("alquileres/<int:pk>/comprobante/", views.comprobante, name="comprobante"),
     # ABM de tablas maestras
     path("clientes/", views_abm.clientes, name="clientes"),

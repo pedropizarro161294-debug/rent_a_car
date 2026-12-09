@@ -52,7 +52,15 @@ class AuditoriaTests(TestCase):
 
     def test_finalizacion_queda_auditada(self):
         contrato = self.alquilar()
-        alquileres.finalizar_alquiler(contrato, usuario=self.empleado)
+        alquileres.registrar_pago(
+            contrato, importe=contrato.monto_total, medio_pago="EFECTIVO", datos_tarjeta="", comprobante_bancario="", usuario=self.empleado
+        )
+        estado = dict(kilometraje=1000, nivel_combustible="LLENO", estado_vehiculo="Sin daños")
+        alquileres.registrar_entrega(contrato, self.vehiculo, usuario=self.empleado, **estado)
+        alquileres.registrar_recepcion(
+            contrato, self.vehiculo, usuario=self.empleado, informe_devolucion="", otros_cargos=0,
+            requiere_mantenimiento=False, **estado,
+        )
         self.assertTrue(LogAuditoria.objects.filter(tabla="contrato_alquiler", accion="FINALIZACION").exists())
 
     def test_modificacion_de_cliente_por_pantalla(self):

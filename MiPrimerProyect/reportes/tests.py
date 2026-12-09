@@ -1,0 +1,83 @@
+"""Parcial 2 (M2): reportes consolidados (cruce de procesos, filtros, totales, PDF y permisos)."""
+from datetime import timedelta
+from decimal import Decimal
+
+from django.urls import reverse
+
+from alquileres import servicios
+from alquileres.tests import BaseAlquiler
+from mantenimiento import servicios as mant
+from usuarios.tests import ingresar
+
+from . import consolidados
+
+ESTADO = dict(kilometraje=1000, nivel_combustible="LLENO", estado_vehiculo="Sin daños")
+
+
+class ConsolidadosTests(BaseAlquiler):
+    def setUp(self):
+        super().setUp()
+        # Alquiler de 2 vehículos por 2 días (48.400 con IVA), pagado, entregado y devuelto
+        # con 5.000 de otros cargos impagos; el v2 vuelve con falla y se repara por 7.000.
+        self.contrato = servicios.registrar_alquiler(
+            cliente=self.cliente, vehiculos=[self.v1, self.v2], fecha_inicio=self.hoy, fecha_fin=self.hoy + timedelta(days=2),
+            porcentaje_descuento=Decimal("0"), condiciones="", usuario=self.empleado,
+        )
+        servicios.registrar_pago(self.contrato, importe=self.contrato.saldo(), medio_pago="EFECTIVO", datos_tarjeta="",
+                                 comprobante_bancario="", usuario=self.empleado)
+        for v in (self.v1, self.v2):
+            servicios.registrar_entrega(self.contrato, v, usuario=self.empleado, **ESTADO)
+        servicios.registrar_recepcion(self.contrato, self.v1, **dict(ESTADO, kilometraje=1200), informe_devolucion="",
+                                      otros_cargos=Decimal("5000"), requiere_mantenimiento=False, usuario=self.empleado)
+        servicios.registrar_recepcion(self.contrato, self.v2, **dict(ESTADO, kilometraje=1200), informe_devolucion="Ruido",
+                                      otros_cargos=0, requiere_mantenimiento=True, usuario=self.empleado)
+        mant.finalizar_mantenimiento(self.v2.mantenimientos.get(), descripcion="Cambio de rulemán", costo=Decimal("7000"), usuario=self.admin)
+        self.desde, self.hasta = self.hoy - timedelta(days=1), self.hoy
+
+    def test_ranking_cruza_alquiler_pagos_y_recargos(self):
+        r = consolidados.ranking_clientes(self.desde, self.hasta)
+        fila = r.filas[0]
+        self.assertEqual(fila[1]["t"], "López, Ana")
+        self.assertEqual(fila[5]["t"], "$53.400,00")  # 48.400 + 5.000 de recargo
+        self.assertEqual(fila[6]["t"], "$48.400,00")
+        self.assertEqual(fila[7]["t"], "$5.000,00")
+        self.assertEqual(r.totales[5]["t"], "$53.400,00")
+
+    def test_ranking_filtra_por_estado(self):
+        self.assertEqual(consolidados.ranking_clientes(self.desde, self.hasta, "CONFIRMADO").filas, [])
+
+    def test_deudores_con_antiguedad(self):
+        r = consolidados.deudores(self.desde, self.hasta)
+        self.assertEqual(len(r.filas), 1)
+        self.assertEqual(r.filas[0][5]["t"], "0 a 30 días")
+        self.assertEqual(r.filas[0][8]["t"], "$5.000,00")
+        self.assertEqual(consolidados.deudores(self.desde, self.hasta, "MAS_60").filas, [])
+
+    def test_rentabilidad_resta_costo_de_mantenimiento(self):
+        r = consolidados.rentabilidad_vehiculos(self.desde, self.hasta)
+        por_patente = {f[0]["t"]: f for f in r.filas}
+        self.assertEqual(por_patente["AC456EF"][6]["t"], "$20.000,00")  # 2 días x 10.000 (sin IVA)
+        self.assertEqual(por_patente["AC456EF"][9]["t"], "$7.000,00")
+        self.assertEqual(por_patente["AC456EF"][10]["t"], "$13.000,00")
+        self.assertEqual(por_patente["AB123CD"][10]["t"], "$25.000,00")  # 20.000 + 5.000 de recargo
+        self.assertEqual(r.totales[10]["t"], "$38.000,00")
+
+    def test_pantalla_paginada_y_pdf_con_pie(self):
+        ingresar(self.client, self.empleado.nombre_usuario)
+        url = reverse("reportes:ranking_clientes")
+        r = self.client.get(url, {"fecha_desde": self.desde.isoformat(), "fecha_hasta": self.hasta.isoformat()})
+        self.assertContains(r, "<tfoot>")
+        self.assertContains(r, "López, Ana")
+        pdf = self.client.get(url, {"fecha_desde": self.desde.isoformat(), "exportar": "pdf"})
+        self.assertTemplateUsed(pdf, "reportes/consolidado_pdf.html")
+        self.assertContains(pdf, "Filtros aplicados:")
+        self.assertContains(pdf, self.empleado.nombre_usuario)
+        self.assertContains(pdf, f"Período: {self.desde:%d/%m/%Y}")
+
+    def test_rentabilidad_restringida_al_administrador(self):
+        ingresar(self.client, self.empleado.nombre_usuario)
+        r = self.client.get(reverse("reportes:rentabilidad"))
+        self.assertRedirects(r, reverse("inicio"), fetch_redirect_response=False)
+        self.client.get(reverse("logout"))
+        ingresar(self.client, self.admin.nombre_usuario)
+        self.assertEqual(self.client.get(reverse("reportes:rentabilidad")).status_code, 200)

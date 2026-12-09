@@ -1,0 +1,6 @@
+<div class="reportes-menu" role="navigation" aria-label="Reportes">
+	{% if "reportes.consultar" in permisos %}<a href="{% url 'reportes:tablero' %}"{% if request.resolver_match.url_name == 'tablero' %} aria-current="page"{% endif %}><strong>Tablero de gestión</strong><small>Resumen del período: alquileres, cobros, flota y mantenimiento.</small></a>{% endif %}
+	{% if "reportes.consolidados" in permisos %}<a href="{% url 'reportes:ranking_clientes' %}"{% if request.resolver_match.url_name == 'ranking_clientes' %} aria-current="page"{% endif %}><strong>Ranking de clientes</strong><small>Facturación, cobros y saldo por cliente.</small></a>
+	<a href="{% url 'reportes:deudores' %}"{% if request.resolver_match.url_name == 'deudores' %} aria-current="page"{% endif %}><strong>Deudores por antigüedad</strong><small>Saldos impagos agrupados por días de atraso.</small></a>{% endif %}
+	{% if "reportes.rentabilidad" in permisos %}<a href="{% url 'reportes:rentabilidad' %}"{% if request.resolver_match.url_name == 'rentabilidad' %} aria-current="page"{% endif %}><strong>Rentabilidad por vehículo</strong><small>Ingresos − costo de mantenimiento. Solo Administrador.</small></a>{% endif %}
+</div>

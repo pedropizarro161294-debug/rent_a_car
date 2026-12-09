@@ -1,0 +1,100 @@
+{% extends "empleados/base_empleados.html" %}
+{% block title %}Reportes{% endblock %}
+{% block content %}
+<section class="page-heading">
+	<div>
+		<p class="eyebrow">Gestión / Reportes</p>
+		<h1>Reportes</h1>
+		<p class="muted">Período del {{ desde|date:"d/m/Y" }} al {{ hasta|date:"d/m/Y" }}. Los saldos pendientes y el estado de la flota son a hoy.</p>
+	</div>
+	<button class="button secondary" type="button" onclick="window.print()">Imprimir / PDF</button>
+</section>
+{% include "reportes/_menu.html" %}
+<form class="toolbar" method="get" novalidate>
+	<div class="field narrow">{{ form.fecha_desde.label_tag }}{{ form.fecha_desde }}{{ form.fecha_desde.errors }}</div>
+	<div class="field narrow">{{ form.fecha_hasta.label_tag }}{{ form.fecha_hasta }}{{ form.fecha_hasta.errors }}</div>
+	<button class="button" type="submit">Ver período</button>
+</form>
+
+<section class="form-panel wide">
+	<div class="ficha">
+		<div><span>Alquileres registrados</span><strong>{{ alquileres.cantidad }}</strong>No anulados</div>
+		<div><span>Facturado</span><strong>${{ facturado|floatformat:"2g" }}</strong>Alquileres ${{ alquileres.total|default:0|floatformat:"2g" }} + recargos ${{ recargos|floatformat:"2g" }}</div>
+		<div><span>Cobrado</span><strong>${{ total_cobrado|floatformat:"2g" }}</strong>Pagos registrados en el período</div>
+		<div><span>Saldo pendiente (hoy)</span><strong>${{ total_pendiente|floatformat:"2g" }}</strong>{{ con_saldo|length }} alquiler{{ con_saldo|length|pluralize:"es" }}</div>
+	</div>
+</section>
+
+<h2 class="section-title">Alquileres por estado</h2>
+<section class="table-wrap">
+	<table>
+		<thead><tr>{% for texto, cantidad in por_estado %}<th class="num">{{ texto }}</th>{% endfor %}</tr></thead>
+		<tbody><tr>{% for texto, cantidad in por_estado %}<td class="num">{{ cantidad }}</td>{% endfor %}</tr></tbody>
+	</table>
+</section>
+
+<h2 class="section-title">Cobros por medio de pago</h2>
+{% if cobros %}
+<section class="table-wrap">
+	<table>
+		<thead><tr><th>Medio</th><th class="num">Pagos</th><th class="num">Importe</th></tr></thead>
+		<tbody>{% for c in cobros %}<tr><td>{{ c.medio }}</td><td class="num">{{ c.cantidad }}</td><td class="num">${{ c.total|floatformat:"2g" }}</td></tr>{% endfor %}
+		<tr><td><b>Total</b></td><td></td><td class="num"><b>${{ total_cobrado|floatformat:"2g" }}</b></td></tr></tbody>
+	</table>
+</section>
+{% else %}<p class="muted section-title">No hubo cobros en el período.</p>{% endif %}
+
+<h2 class="section-title">Vehículos más alquilados</h2>
+{% if vehiculos %}
+<section class="table-wrap">
+	<table>
+		<thead><tr><th>Patente</th><th>Vehículo</th><th class="num">Alquileres</th><th class="num">Días</th><th class="num">Ingresos (sin IVA)</th></tr></thead>
+		<tbody>{% for v in vehiculos %}<tr><td><span class="person">{{ v.id_vehiculo__patente }}</span></td><td>{{ v.id_vehiculo__marca }} {{ v.id_vehiculo__modelo }}</td><td class="num">{{ v.alquileres }}</td><td class="num">{{ v.dias }}</td><td class="num">${{ v.ingresos|floatformat:"2g" }}</td></tr>{% endfor %}</tbody>
+	</table>
+</section>
+{% else %}<p class="muted section-title">No hubo alquileres en el período.</p>{% endif %}
+
+<h2 class="section-title">Clientes con más alquileres</h2>
+{% if clientes %}
+<section class="table-wrap">
+	<table>
+		<thead><tr><th>Cliente</th><th class="num">Alquileres</th><th class="num">Total</th></tr></thead>
+		<tbody>{% for c in clientes %}<tr><td><a href="{% url 'alquileres:cliente_reservas' c.id_cliente %}">{{ c.id_cliente__apellido }}, {{ c.id_cliente__nombre }}</a></td><td class="num">{{ c.alquileres }}</td><td class="num">${{ c.total|floatformat:"2g" }}</td></tr>{% endfor %}</tbody>
+	</table>
+</section>
+{% else %}<p class="muted section-title">No hubo alquileres en el período.</p>{% endif %}
+
+<h2 class="section-title">Saldos pendientes de cobro</h2>
+{% if con_saldo %}
+<section class="table-wrap">
+	<table>
+		<thead><tr><th>N.º</th><th>Cliente</th><th>Estado</th><th class="num">Total a pagar</th><th class="num">Saldo</th></tr></thead>
+		<tbody>{% for c, saldo in con_saldo %}<tr><td><a href="{% url 'alquileres:detalle' c.pk %}">{{ c.numero_contrato }}</a></td><td>{{ c.id_cliente.apellido }}, {{ c.id_cliente.nombre }}</td><td>{{ c.get_estado_display }}</td><td class="num">${{ c.total_a_pagar|floatformat:"2g" }}</td><td class="num">${{ saldo|floatformat:"2g" }}</td></tr>{% endfor %}</tbody>
+	</table>
+</section>
+{% else %}<p class="muted section-title">No hay saldos pendientes.</p>{% endif %}
+
+<h2 class="section-title">Estado de la flota (hoy)</h2>
+<section class="table-wrap">
+	<table>
+		<thead><tr>{% for texto, cantidad in flota %}<th class="num">{{ texto }}</th>{% endfor %}<th class="num">Total activos</th></tr></thead>
+		<tbody><tr>{% for texto, cantidad in flota %}<td class="num">{{ cantidad }}</td>{% endfor %}<td class="num"><b>{{ total_flota }}</b></td></tr></tbody>
+	</table>
+</section>
+
+<h2 class="section-title">Mantenimiento</h2>
+<section class="table-wrap">
+	<table>
+		<thead><tr><th class="num">Órdenes</th><th class="num">Preventivos</th><th class="num">Correctivos</th><th class="num">Por devolución con fallas</th><th class="num">Pendientes</th><th class="num">Costo (finalizados)</th></tr></thead>
+		<tbody><tr><td class="num">{{ resumen_mant.cantidad }}</td><td class="num">{{ resumen_mant.preventivos }}</td><td class="num">{{ resumen_mant.correctivos }}</td><td class="num">{{ resumen_mant.desde_devolucion }}</td><td class="num">{{ resumen_mant.pendientes }}</td><td class="num">${{ resumen_mant.costo|default:0|floatformat:"2g" }}</td></tr></tbody>
+	</table>
+</section>
+{% if mant_vehiculo %}
+<section class="table-wrap">
+	<table>
+		<thead><tr><th>Patente</th><th class="num">Órdenes</th><th class="num">Costo</th></tr></thead>
+		<tbody>{% for m in mant_vehiculo %}<tr><td><a href="{% url 'mantenimiento:historial' m.id_vehiculo %}">{{ m.id_vehiculo__patente }}</a></td><td class="num">{{ m.cantidad }}</td><td class="num">${{ m.costo|default:0|floatformat:"2g" }}</td></tr>{% endfor %}</tbody>
+	</table>
+</section>
+{% endif %}
+{% endblock %}

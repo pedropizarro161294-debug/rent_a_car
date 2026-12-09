@@ -1,0 +1,25 @@
+{% extends "empleados/base_empleados.html" %}
+{% block title %}Entrega de vehículo{% endblock %}
+{% block content %}
+<section class="page-heading">
+	<div>
+		<p class="eyebrow">Alquileres / Entrega</p>
+		<h1>Entregar {{ vehiculo.patente }} · {{ contrato.numero_contrato }}</h1>
+		<p class="muted">{{ vehiculo.marca }} {{ vehiculo.modelo }} a {{ contrato.id_cliente.apellido }}, {{ contrato.id_cliente.nombre }} (DNI {{ contrato.id_cliente.dni }}) · Retiro {{ contrato.fecha_inicio|date:"d/m/Y" }} · Devolución {{ contrato.fecha_fin|date:"d/m/Y" }}</p>
+	</div>
+</section>
+<section class="form-panel">
+	{% if saldo > 0 and not form.non_field_errors %}<div class="form-errors">El alquiler tiene saldo pendiente de ${{ saldo|floatformat:"2g" }}. Registrá el pago antes de entregar.</div>{% endif %}
+	<p class="notice">Registrá el estado en que sale el vehículo. Último kilometraje registrado: {{ ultimo_km }} km.</p>
+	<form method="post" novalidate>
+		{% csrf_token %}
+		{% if form.non_field_errors %}<div class="form-errors">{{ form.non_field_errors }}</div>{% endif %}
+		<div class="form-grid">
+			{% for field in form %}
+			<div class="campo{% if field.name == 'estado_vehiculo' %} full{% endif %}">{{ field.label_tag }}{{ field }}{% if field.help_text %}<span class="helptext">{{ field.help_text }}</span>{% endif %}{{ field.errors }}</div>
+			{% endfor %}
+		</div>
+		<div class="form-actions"><a class="button secondary" href="{% url 'alquileres:detalle' contrato.pk %}">Volver</a><button class="button" type="submit">Registrar entrega</button></div>
+	</form>
+</section>
+{% endblock %}

@@ -1,0 +1,49 @@
+{% extends "empleados/base_empleados.html" %}
+{% block title %}{{ reporte.titulo }}{% endblock %}
+{% block content %}
+<section class="page-heading">
+	<div>
+		<p class="eyebrow">Reportes consolidados · {{ reporte.procesos }}</p>
+		<h1>{{ reporte.titulo }}</h1>
+		<p class="muted">{{ filtros_texto }}</p>
+	</div>
+	<a class="button" href="?{{ filtros }}{% if filtros %}&{% endif %}exportar=pdf" target="_blank">Exportar a PDF</a>
+</section>
+{% include "reportes/_menu.html" %}
+<form class="toolbar" method="get" novalidate>
+	{% for campo in form %}
+	<div class="field{% if campo.name == 'fecha_desde' or campo.name == 'fecha_hasta' %} narrow{% endif %}">{{ campo.label_tag }}{{ campo }}{{ campo.errors }}</div>
+	{% endfor %}
+	<button class="button" type="submit">Filtrar</button>
+	{% if filtros %}<a class="button secondary" href="{% url nombre_url %}">Limpiar</a>{% endif %}
+</form>
+{% if reporte.resumen %}
+<section class="form-panel wide">
+	<div class="ficha">{% for titulo, valor, detalle in reporte.resumen %}<div><span>{{ titulo }}</span><strong>{{ valor }}</strong>{{ detalle }}</div>{% endfor %}</div>
+</section>
+{% endif %}
+{% if pagina.object_list %}
+<section class="table-wrap">
+	<div class="table-count">{{ pagina.paginator.count }} fila{{ pagina.paginator.count|pluralize }} · página {{ pagina.number }} de {{ pagina.paginator.num_pages }}</div>
+	<table class="tabla-reporte">
+		<thead><tr>{% for c in reporte.columnas %}<th{% if c.num %} class="num"{% endif %}>{{ c.titulo }}</th>{% endfor %}</tr></thead>
+		<tbody>
+		{% for fila in pagina.object_list %}
+		<tr>{% for c in fila %}<td class="{% if c.num %}num {% endif %}{{ c.cls }}">{% if c.url %}<a href="{{ c.url }}">{{ c.t }}</a>{% else %}{{ c.t }}{% endif %}</td>{% endfor %}</tr>
+		{% endfor %}
+		</tbody>
+		<tfoot><tr>{% for c in reporte.totales %}<td class="{% if c.num %}num{% endif %}">{{ c.t }}</td>{% endfor %}</tr></tfoot>
+	</table>
+	{% if pagina.has_other_pages %}
+	<nav class="paginacion" aria-label="Páginas">
+		{% if pagina.has_previous %}<a class="button secondary" href="?{{ filtros }}&pagina={{ pagina.previous_page_number }}">Anterior</a>{% endif %}
+		<span>Página {{ pagina.number }} de {{ pagina.paginator.num_pages }}</span>
+		{% if pagina.has_next %}<a class="button secondary" href="?{{ filtros }}&pagina={{ pagina.next_page_number }}">Siguiente</a>{% endif %}
+	</nav>
+	{% endif %}
+</section>
+<p class="muted">{{ reporte.nota }} Los totales del pie suman todas las filas del filtro, no solo las de esta página.</p>
+{% else %}
+<section class="empty-state"><p class="eyebrow">Sin resultados</p><h2>No hay datos para esos filtros</h2><p>Probá con otro período.</p></section>
+{% endif %}
+{% endblock %}

@@ -1,16 +1,17 @@
-"""Proceso de alquiler: registrar, consultar, ver detalle, finalizar, anular y comprobante."""
+"""Proceso de alquiler: registrar, consultar, ver detalle, anular y comprobante;
+y los pasos que siguen al contrato: pagos, entrega y recepción de vehículos."""
 from django.contrib import messages
 from django.core.exceptions import ValidationError
 from django.db.models import Count, Sum
 from django.shortcuts import get_object_or_404, redirect, render
 from django.template.defaultfilters import floatformat
-from django.views.decorators.http import require_POST
+from django.utils import timezone
 
-from miprimerapp.models import Cliente, ContratoAlquiler
+from miprimerapp.models import Cliente, ContratoAlquiler, Pago, Vehiculo
 from usuarios.seguridad import permiso_requerido
 
 from . import servicios
-from .forms import AlquilerForm, AnulacionForm, ConsultaAlquilerForm
+from .forms import AlquilerForm, AnulacionForm, ConsultaAlquilerForm, EntregaForm, PagoForm, RecepcionForm
 
 
 @permiso_requerido("alquileres.registrar")
@@ -93,6 +94,8 @@ def detalle(request, pk):
         {
             "contrato": contrato,
             "detalles": contrato.detalles.select_related("id_vehiculo__id_categoria"),
+            "renglones": servicios.vehiculos_del_contrato(contrato),
+            "pagos": contrato.pagos.select_related("id_empleado"),
             "form_anulacion": AnulacionForm(),
         },
     )
@@ -116,17 +119,121 @@ def anular(request, pk):
     return render(request, "alquileres/anular.html", {"contrato": contrato, "form": form})
 
 
-@require_POST
-@permiso_requerido("alquileres.finalizar")
-def finalizar(request, pk):
+# ---------------------------------------------------------------- Pagos
+@permiso_requerido("pagos.registrar")
+def registrar_pago(request, pk):
     contrato = _contrato(pk)
-    try:
-        servicios.finalizar_alquiler(contrato, usuario=request.usuario)
-    except ValidationError as error:
-        messages.error(request, " ".join(error.messages))
-    else:
-        messages.success(request, f"Se finalizó el alquiler {contrato.numero_contrato}. Los vehículos quedaron disponibles.")
-    return redirect("alquileres:detalle", pk=contrato.pk)
+    saldo = contrato.saldo()
+    if contrato.estado == "ANULADO" or saldo <= 0:
+        messages.error(request, "Este alquiler no tiene saldo pendiente.")
+        return redirect("alquileres:detalle", pk=contrato.pk)
+    form = PagoForm(request.POST or None, initial={"importe": saldo})
+    if request.method == "POST" and form.is_valid():
+        d = form.cleaned_data
+        try:
+            pago = servicios.registrar_pago(
+                contrato,
+                importe=d["importe"],
+                medio_pago=d["medio_pago"],
+                datos_tarjeta=d["datos_tarjeta"],
+                comprobante_bancario=d["comprobante_bancario"],
+                usuario=request.usuario,
+            )
+        except ValidationError as error:
+            form.add_error(None, error)
+        else:
+            messages.success(
+                request,
+                f"Se registró el pago de ${floatformat(pago.importe, '2g')}. Saldo pendiente: ${floatformat(contrato.saldo(), '2g')}.",
+            )
+            return redirect("alquileres:detalle", pk=contrato.pk)
+    return render(request, "alquileres/pago.html", {"contrato": contrato, "form": form, "saldo": saldo})
+
+
+@permiso_requerido("pagos.anular")
+def anular_pago(request, pk):
+    pago = get_object_or_404(Pago.objects.select_related("id_contrato__id_cliente"), pk=pk)
+    contrato = pago.id_contrato
+    if pago.estado != "REGISTRADO":
+        messages.error(request, "El pago ya está anulado.")
+        return redirect("alquileres:detalle", pk=contrato.pk)
+    form = AnulacionForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        try:
+            servicios.anular_pago(pago, motivo=form.cleaned_data["motivo"], usuario=request.usuario)
+        except ValidationError as error:
+            messages.error(request, " ".join(error.messages))
+        else:
+            messages.success(request, f"Se anuló el pago de ${floatformat(pago.importe, '2g')}.")
+        return redirect("alquileres:detalle", pk=contrato.pk)
+    return render(request, "alquileres/anular_pago.html", {"pago": pago, "contrato": contrato, "form": form})
+
+
+# ---------------------------------------------------------------- Entrega y recepción
+def _vehiculo_del_contrato(contrato, vehiculo_pk):
+    return get_object_or_404(Vehiculo.objects.select_related("id_categoria"), pk=vehiculo_pk, detalles_contrato__id_contrato=contrato)
+
+
+@permiso_requerido("alquileres.entregar")
+def entregar(request, pk, vehiculo_pk):
+    contrato = _contrato(pk)
+    vehiculo = _vehiculo_del_contrato(contrato, vehiculo_pk)
+    ultimo_km = servicios.ultimo_kilometraje(vehiculo)
+    form = EntregaForm(request.POST or None, initial={"kilometraje": ultimo_km})
+    if request.method == "POST" and form.is_valid():
+        try:
+            servicios.registrar_entrega(contrato, vehiculo, usuario=request.usuario, **form.cleaned_data)
+        except ValidationError as error:
+            form.add_error(None, error)
+        else:
+            messages.success(request, f"Se registró la entrega de {vehiculo.patente} al cliente.")
+            return redirect("alquileres:detalle", pk=contrato.pk)
+    return render(
+        request,
+        "alquileres/entrega.html",
+        {"contrato": contrato, "vehiculo": vehiculo, "form": form, "ultimo_km": ultimo_km, "saldo": contrato.saldo()},
+    )
+
+
+@permiso_requerido("alquileres.finalizar")
+def recibir(request, pk, vehiculo_pk):
+    contrato = _contrato(pk)
+    vehiculo = _vehiculo_del_contrato(contrato, vehiculo_pk)
+    entrega = contrato.entregas.filter(id_vehiculo=vehiculo).first()
+    if entrega is None:
+        messages.error(request, f"El vehículo {vehiculo.patente} todavía no fue entregado.")
+        return redirect("alquileres:detalle", pk=contrato.pk)
+    detalle = contrato.detalles.get(id_vehiculo=vehiculo)
+    dias_demora = max((timezone.localdate() - contrato.fecha_fin).days, 0)
+    form = RecepcionForm(request.POST or None, initial={"kilometraje": entrega.kilometraje, "nivel_combustible": entrega.nivel_combustible})
+    if request.method == "POST" and form.is_valid():
+        try:
+            recepcion = servicios.registrar_recepcion(contrato, vehiculo, usuario=request.usuario, **form.cleaned_data)
+        except ValidationError as error:
+            form.add_error(None, error)
+        else:
+            texto = f"Se registró la devolución de {vehiculo.patente}."
+            if recepcion.importe_recargo:
+                texto += f" Recargo: ${floatformat(recepcion.importe_recargo, '2g')} (queda como saldo a cobrar)."
+            if form.cleaned_data["requiere_mantenimiento"]:
+                texto += " El vehículo quedó en mantenimiento."
+            contrato.refresh_from_db()
+            if contrato.estado == "FINALIZADO":
+                texto += " Se recibieron todos los vehículos: el alquiler quedó finalizado."
+            messages.success(request, texto)
+            return redirect("alquileres:detalle", pk=contrato.pk)
+    return render(
+        request,
+        "alquileres/recepcion.html",
+        {
+            "contrato": contrato,
+            "vehiculo": vehiculo,
+            "entrega": entrega,
+            "form": form,
+            "dias_demora": dias_demora,
+            "recargo_demora": servicios.calcular_recargo_demora(detalle.tarifa_diaria, dias_demora),
+        },
+    )
 
 
 @permiso_requerido("alquileres.comprobante")
@@ -135,7 +242,13 @@ def comprobante(request, pk):
     return render(
         request,
         "alquileres/comprobante.html",
-        {"contrato": contrato, "detalles": contrato.detalles.select_related("id_vehiculo__id_categoria"), "tasa_iva": servicios.TASA_IVA},
+        {
+            "contrato": contrato,
+            "detalles": contrato.detalles.select_related("id_vehiculo__id_categoria"),
+            "recepciones": contrato.recepciones.filter(importe_recargo__gt=0).select_related("id_vehiculo"),
+            "pagos": contrato.pagos.filter(estado="REGISTRADO"),
+            "tasa_iva": servicios.TASA_IVA,
+        },
     )
 
 
