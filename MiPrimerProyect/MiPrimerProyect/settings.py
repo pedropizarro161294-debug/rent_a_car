@@ -141,25 +141,41 @@ import os  # noqa: E402
 # Dirección del sistema para los enlaces de los correos.
 SITIO_URL = os.environ.get("SITIO_URL", "http://127.0.0.1:8000")
 
-if os.environ.get("SMTP_HOST"):
-    MAILERS = {
-        'default': {
-            'BACKEND': 'django.core.mail.backends.smtp.EmailBackend',
-            'OPTIONS': {
-                'host': os.environ["SMTP_HOST"],
-                'port': int(os.environ.get("SMTP_PORT", "587")),
-                'username': os.environ.get("SMTP_USUARIO", ""),
-                'password': os.environ.get("SMTP_CLAVE", ""),
-                'use_tls': os.environ.get("SMTP_TLS", "1") == "1",
-                'timeout': 15,
+import django  # noqa: E402
+
+_smtp = os.environ.get("SMTP_HOST")
+if django.VERSION >= (6, 1):
+    # Django 6.1 en adelante: configuración por MAILERS.
+    if _smtp:
+        MAILERS = {
+            'default': {
+                'BACKEND': 'django.core.mail.backends.smtp.EmailBackend',
+                'OPTIONS': {
+                    'host': _smtp,
+                    'port': int(os.environ.get("SMTP_PORT", "587")),
+                    'username': os.environ.get("SMTP_USUARIO", ""),
+                    'password': os.environ.get("SMTP_CLAVE", ""),
+                    'use_tls': os.environ.get("SMTP_TLS", "1") == "1",
+                    'timeout': 15,
+                },
             },
-        },
-    }
+        }
+    else:
+        MAILERS = {'default': {'BACKEND': 'django.core.mail.backends.console.EmailBackend'}}
+else:
+    # Django 5.x: las mismas opciones con los settings EMAIL_*.
+    if _smtp:
+        EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
+        EMAIL_HOST = _smtp
+        EMAIL_PORT = int(os.environ.get("SMTP_PORT", "587"))
+        EMAIL_HOST_USER = os.environ.get("SMTP_USUARIO", "")
+        EMAIL_HOST_PASSWORD = os.environ.get("SMTP_CLAVE", "")
+        EMAIL_USE_TLS = os.environ.get("SMTP_TLS", "1") == "1"
+        EMAIL_TIMEOUT = 15
+    else:
+        EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'
+
+if _smtp:
     DEFAULT_FROM_EMAIL = os.environ.get("SMTP_REMITENTE", os.environ.get("SMTP_USUARIO", "rentacar@localhost"))
 else:
-    MAILERS = {
-        'default': {
-            'BACKEND': 'django.core.mail.backends.console.EmailBackend',
-        },
-    }
     DEFAULT_FROM_EMAIL = "Rent a Car <rentacar@localhost>"
