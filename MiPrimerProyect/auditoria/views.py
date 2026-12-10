@@ -6,6 +6,7 @@ from usuarios.seguridad import permiso_requerido
 
 from .forms import ConsultaAuditoriaForm
 from .models import LogAuditoria
+from miprimerapp.fechas import entre_fechas
 
 
 @permiso_requerido("auditoria.consultar")
@@ -15,9 +16,9 @@ def consulta(request):
     if form.is_valid():
         d = form.cleaned_data
         if d["fecha_desde"]:
-            registros = registros.filter(fecha_hora__date__gte=d["fecha_desde"])
+            registros = registros.filter(**entre_fechas("fecha_hora", desde=d["fecha_desde"]))
         if d["fecha_hasta"]:
-            registros = registros.filter(fecha_hora__date__lte=d["fecha_hasta"])
+            registros = registros.filter(**entre_fechas("fecha_hora", hasta=d["fecha_hasta"]))
         if d["tabla"]:
             registros = registros.filter(tabla=d["tabla"])
         if d["accion"]:

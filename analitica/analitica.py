@@ -337,7 +337,7 @@ def g3_lineas_objetivo(serie, objetivo, ax, hasta, compacto=False):
 def g4_heatmap(t, ax, fig=None, compacto=False):
     """Pregunta 4: ¿qué días y en qué horarios se concentran los alquileres?"""
     c = t["contratos"].copy()
-    c["dia"] = c.fecha_contrato.dt.dayofweek
+    c["dia"] = c.fecha_contrato.dt.day_of_week
     c["hora"] = c.fecha_contrato.dt.hour
     horas = list(range(8, 21))
     matriz = (c.pivot_table(index="dia", columns="hora", values="id_contrato", aggfunc="count")

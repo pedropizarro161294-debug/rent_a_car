@@ -8,6 +8,7 @@ from django.template.defaultfilters import floatformat
 from django.utils import timezone
 
 from miprimerapp.models import Cliente, ContratoAlquiler, Pago, Vehiculo
+from miprimerapp.fechas import entre_fechas
 from usuarios.seguridad import permiso_requerido
 
 from . import servicios
@@ -59,9 +60,9 @@ def consulta(request):
     if form.is_valid():
         d = form.cleaned_data
         if d["fecha_desde"]:
-            contratos = contratos.filter(fecha_contrato__date__gte=d["fecha_desde"])
+            contratos = contratos.filter(**entre_fechas("fecha_contrato", desde=d["fecha_desde"]))
         if d["fecha_hasta"]:
-            contratos = contratos.filter(fecha_contrato__date__lte=d["fecha_hasta"])
+            contratos = contratos.filter(**entre_fechas("fecha_contrato", hasta=d["fecha_hasta"]))
         if d["estado"]:
             contratos = contratos.filter(estado=d["estado"])
         if d["cliente"]:
