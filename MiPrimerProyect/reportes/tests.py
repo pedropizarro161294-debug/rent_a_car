@@ -81,3 +81,29 @@ class ConsolidadosTests(BaseAlquiler):
         self.client.get(reverse("logout"))
         ingresar(self.client, self.admin.nombre_usuario)
         self.assertEqual(self.client.get(reverse("reportes:rentabilidad")).status_code, 200)
+
+
+class GraficosTests(BaseAlquiler):
+    """La galería de gráficos (M1) ejecuta analitica.py con la base del sistema."""
+
+    def test_generar_ejecuta_analitica_con_filtros(self):
+        from unittest import mock
+
+        ingresar(self.client, self.admin.nombre_usuario)
+        self.assertEqual(self.client.get(reverse("reportes:graficos")).status_code, 200)
+        with mock.patch("reportes.views.subprocess.run") as run:
+            run.return_value = mock.Mock(returncode=0, stdout="ok", stderr="")
+            r = self.client.post(reverse("reportes:generar_graficos"), {"fecha_desde": "2026-01-01", "fecha_hasta": "2026-06-30"})
+        self.assertRedirects(r, reverse("reportes:graficos"))
+        comando = run.call_args.args[0]
+        self.assertTrue(comando[1].endswith("analitica.py"))
+        self.assertIn("--sqlite", comando)
+        self.assertEqual(comando[comando.index("--desde") + 1], "2026-01-01")
+
+    def test_imagen_solo_de_la_lista(self):
+        ingresar(self.client, self.admin.nombre_usuario)
+        self.assertEqual(self.client.get(reverse("reportes:grafico_imagen", args=["settings.py"])).status_code, 404)
+
+    def test_empleado_sin_permiso(self):
+        ingresar(self.client, self.empleado.nombre_usuario)
+        self.assertNotEqual(self.client.get(reverse("reportes:graficos")).status_code, 200)

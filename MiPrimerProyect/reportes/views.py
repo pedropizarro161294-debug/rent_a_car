@@ -6,6 +6,7 @@ from django.shortcuts import render
 from django.utils import timezone
 
 from miprimerapp.models import ContratoAlquiler, DetalleContrato, Mantenimiento, Pago, Recepcion, Vehiculo
+from miprimerapp.fechas import entre_fechas
 from usuarios.seguridad import permiso_requerido
 
 from . import consolidados
@@ -17,17 +18,17 @@ def tablero(request):
     form = PeriodoForm(request.GET or None)
     desde, hasta = form.periodo()
 
-    contratos = ContratoAlquiler.objects.filter(fecha_contrato__date__range=(desde, hasta))
+    contratos = ContratoAlquiler.objects.filter(**entre_fechas("fecha_contrato", desde, hasta))
     validos = contratos.exclude(estado="ANULADO")
     alquileres = validos.aggregate(cantidad=Count("pk"), total=Sum("monto_total"))
     recargos = (
-        Recepcion.objects.filter(fecha_recepcion__date__range=(desde, hasta)).aggregate(total=Sum("importe_recargo"))["total"] or 0
+        Recepcion.objects.filter(**entre_fechas("fecha_recepcion", desde, hasta)).aggregate(total=Sum("importe_recargo"))["total"] or 0
     )
     por_estado = [
         (texto, contratos.filter(estado=valor).count()) for valor, texto in ContratoAlquiler.ESTADO_CONTRATO
     ]
 
-    pagos = Pago.objects.filter(estado="REGISTRADO", fecha_pago__date__range=(desde, hasta))
+    pagos = Pago.objects.filter(estado="REGISTRADO", **entre_fechas("fecha_pago", desde, hasta))
     cobros = pagos.values("medio_pago").annotate(cantidad=Count("pk"), total=Sum("importe")).order_by("-total")
     medios = dict(Pago.MEDIO_PAGO)
     cobros = [{"medio": medios.get(c["medio_pago"], c["medio_pago"]), **c} for c in cobros]
@@ -151,3 +152,92 @@ def rentabilidad(request):
     desde, hasta = form.periodo()
     reporte = consolidados.rentabilidad_vehiculos(desde, hasta, _filtro(form, "categoria"))
     return _consolidado(request, form, reporte, "reportes:rentabilidad")
+
+
+# ---------------------------------------------------------------- Parcial 2 (M1): gráficos de analitica.py
+import subprocess  # noqa: E402
+from datetime import datetime  # noqa: E402
+import sys  # noqa: E402
+from pathlib import Path  # noqa: E402
+
+from django.conf import settings  # noqa: E402
+from django.contrib import messages  # noqa: E402
+from django.http import FileResponse, Http404  # noqa: E402
+from django.shortcuts import redirect  # noqa: E402
+from django.views.decorators.http import require_POST  # noqa: E402
+
+CARPETA_ANALITICA = Path(settings.BASE_DIR).parent / "analitica"
+GRAFICOS = [
+    ("5_dashboard_ejecutivo.png", "Dashboard ejecutivo", "Indicadores y gráficos combinados con GridSpec."),
+    ("1_barras_alquileres_por_categoria.png", "Alquileres por mes y categoría", "Barras agrupadas."),
+    ("2_donut_medios_de_pago.png", "Cobros por medio de pago", "Gráfico de dona."),
+    ("3_lineas_facturacion_vs_objetivo.png", "Facturación mensual vs. objetivo", "Líneas con tendencia y media móvil."),
+    ("4_heatmap_dia_hora.png", "Alquileres por día y hora", "Mapa de calor."),
+]
+
+
+def _argumentos_conexion():
+    """Pasa a analitica.py la misma base de datos que usa el sistema."""
+    db = settings.DATABASES["default"]
+    if "sqlite" in db["ENGINE"]:
+        return ["--sqlite", str(db["NAME"])]
+    return [
+        "--host", db.get("HOST") or "127.0.0.1", "--puerto", str(db.get("PORT") or 3306),
+        "--usuario", db.get("USER") or "root", "--clave", db.get("PASSWORD") or "", "--base", db["NAME"],
+    ]
+
+
+@permiso_requerido("reportes.consultar")
+def graficos(request):
+    form = RentabilidadForm()  # desde / hasta / categoría para regenerar
+    carpeta = CARPETA_ANALITICA / "graficos"
+    lista = []
+    for archivo, titulo, detalle in GRAFICOS:
+        ruta = carpeta / archivo
+        if ruta.exists():
+            lista.append({"archivo": archivo, "titulo": titulo, "detalle": detalle, "version": int(ruta.stat().st_mtime)})
+    generado = max((carpeta / g["archivo"]).stat().st_mtime for g in lista) if lista else None
+    return render(request, "reportes/graficos.html", {
+        "form": form, "graficos": lista,
+        "generado": datetime.fromtimestamp(generado, tz=timezone.get_current_timezone()) if generado else None,
+    })
+
+
+@require_POST
+@permiso_requerido("reportes.consultar")
+def generar_graficos(request):
+    """Ejecuta analitica/analitica.py con el Python del sistema y vuelve a la galería."""
+    form = RentabilidadForm(request.POST)
+    comando = [sys.executable, str(CARPETA_ANALITICA / "analitica.py"), *_argumentos_conexion()]
+    if form.is_valid():
+        d = form.cleaned_data
+        if d.get("fecha_desde"):
+            comando += ["--desde", d["fecha_desde"].isoformat()]
+        if d.get("fecha_hasta"):
+            comando += ["--hasta", d["fecha_hasta"].isoformat()]
+        if d.get("categoria"):
+            comando += ["--categoria", d["categoria"].nombre_categoria]
+    try:
+        r = subprocess.run(comando, capture_output=True, text=True, timeout=180, cwd=CARPETA_ANALITICA.parent)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        messages.error(request, f"No se pudo ejecutar analitica.py: {e}")
+        return redirect("reportes:graficos")
+    if r.returncode == 0:
+        messages.success(request, "Gráficos generados de nuevo con los datos actuales.")
+    else:
+        salida = (r.stderr or r.stdout).strip().splitlines()
+        detalle = salida[-1] if salida else f"código {r.returncode}"
+        if "No module named" in detalle:
+            detalle += " (instalá las librerías con: python -m pip install numpy pandas matplotlib mysqlclient)"
+        messages.error(request, f"analitica.py terminó con error: {detalle}")
+    return redirect("reportes:graficos")
+
+
+@permiso_requerido("reportes.consultar")
+def grafico_imagen(request, archivo):
+    if archivo not in {g[0] for g in GRAFICOS}:
+        raise Http404
+    ruta = CARPETA_ANALITICA / "graficos" / archivo
+    if not ruta.exists():
+        raise Http404
+    return FileResponse(open(ruta, "rb"), content_type="image/png")

@@ -20,6 +20,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from miprimerapp.models import ContratoAlquiler, DetalleContrato, Mantenimiento, Pago, Recepcion, Vehiculo
+from miprimerapp.fechas import entre_fechas
 
 CERO = Decimal("0")
 
@@ -64,7 +65,7 @@ def _pagado_por_contrato(ids):
 
 # ---------------------------------------------------------------- 1. Ranking de clientes
 def ranking_clientes(desde, hasta, estado=""):
-    contratos = ContratoAlquiler.objects.filter(fecha_contrato__date__range=(desde, hasta)).exclude(estado="ANULADO")
+    contratos = ContratoAlquiler.objects.filter(**entre_fechas("fecha_contrato", desde, hasta)).exclude(estado="ANULADO")
     if estado:
         contratos = contratos.filter(estado=estado)
     contratos = list(contratos.select_related("id_cliente"))
@@ -149,7 +150,7 @@ def _tramo(dias):
 def deudores(desde, hasta, tramo=""):
     hoy = timezone.localdate()
     contratos = list(
-        ContratoAlquiler.objects.filter(fecha_contrato__date__range=(desde, hasta))
+        ContratoAlquiler.objects.filter(**entre_fechas("fecha_contrato", desde, hasta))
         .exclude(estado="ANULADO")
         .select_related("id_cliente")
     )
@@ -224,7 +225,7 @@ def rentabilidad_vehiculos(desde, hasta, categoria=None):
     # Ingresos: renglones de contratos no anulados del período, netos del descuento (sin IVA).
     ingresos, dias, alquileres = defaultdict(lambda: CERO), defaultdict(int), defaultdict(int)
     detalles = (
-        DetalleContrato.objects.filter(id_vehiculo__in=ids, id_contrato__fecha_contrato__date__range=(desde, hasta))
+        DetalleContrato.objects.filter(id_vehiculo__in=ids, **entre_fechas("id_contrato__fecha_contrato", desde, hasta))
         .exclude(id_contrato__estado="ANULADO")
         .values("id_vehiculo", "subtotal", "cantidad_dias", "id_contrato__porcentaje_descuento")
     )
@@ -235,7 +236,7 @@ def rentabilidad_vehiculos(desde, hasta, categoria=None):
         alquileres[d["id_vehiculo"]] += 1
     recargos = {
         f["id_vehiculo"]: f["t"] or CERO
-        for f in Recepcion.objects.filter(id_vehiculo__in=ids, fecha_recepcion__date__range=(desde, hasta))
+        for f in Recepcion.objects.filter(id_vehiculo__in=ids, **entre_fechas("fecha_recepcion", desde, hasta))
         .values("id_vehiculo").annotate(t=Sum("importe_recargo"))
     }
     mant = {
