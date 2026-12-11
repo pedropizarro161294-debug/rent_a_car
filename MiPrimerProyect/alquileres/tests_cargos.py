@@ -6,7 +6,7 @@ from unittest import mock
 from django.urls import reverse
 
 from mantenimiento import servicios as mant
-from miprimerapp.models import CargoContrato, HistorialMantenimiento, Mantenimiento
+from miprimerapp.models import CargoContrato, ContratoAlquiler, HistorialMantenimiento, Mantenimiento
 from notificaciones.models import Configuracion
 from usuarios.tests import ingresar
 
@@ -226,3 +226,23 @@ class PanelesTests(CircuitoBase):
         r = self.client.get(reverse("mantenimiento:historial", args=[self.v2.pk]))
         self.assertContains(r, "Pago por luz de giro quemada")
         self.assertContains(r, self.contrato.numero_contrato)
+
+
+class ComandoDatosCargosTests(CircuitoBase):
+    def test_carga_casos_sin_borrar_nada_y_una_sola_vez(self):
+        from io import StringIO
+
+        from django.core.management import CommandError, call_command
+
+        antes = ContratoAlquiler.objects.count()
+        salida = StringIO()
+        call_command("cargar_datos_cargos", stdout=salida)
+        self.assertEqual(ContratoAlquiler.objects.count(), antes + 10)
+        cargos = CargoContrato.objects.filter(id_contrato__condiciones__startswith="Datos de prueba")
+        self.assertEqual(cargos.filter(tipo_cargo="COMBUSTIBLE").count(), 7)
+        self.assertEqual(cargos.filter(tipo_cargo="MANTENIMIENTO").count(), 2)
+        self.assertTrue(Mantenimiento.objects.filter(concepto_pago="Pago por luz de giro izquierda quemada").exists())
+        self.assertTrue(Mantenimiento.objects.filter(estado="PENDIENTE", reporte_falla="Luz de stop trasera quemada").exists())
+        self.assertIn("venció ayer", salida.getvalue())
+        with self.assertRaises(CommandError):
+            call_command("cargar_datos_cargos", stdout=StringIO())
