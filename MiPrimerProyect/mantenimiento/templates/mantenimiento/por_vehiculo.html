@@ -1,0 +1,45 @@
+{% extends "empleados/base_empleados.html" %}
+{% block title %}Historial de mantenimiento por vehículo{% endblock %}
+{% block content %}
+<section class="page-heading">
+	<div>
+		<p class="eyebrow">Flota / Mantenimiento / Historial por vehículo</p>
+		<h1>Historial de mantenimiento por vehículo</h1>
+		<p class="muted">Todos los autos de la flota con sus mantenimientos. Entrá a cada uno para ver el historial completo: fallas, trabajos, motivo de cada pago y alquileres.</p>
+	</div>
+</section>
+{% include "mantenimiento/_menu.html" %}
+<form class="toolbar" method="get" novalidate>
+	<div class="field">{{ form.buscar.label_tag }}{{ form.buscar }}</div>
+	<div class="field narrow">{{ form.categoria.label_tag }}{{ form.categoria }}</div>
+	<div class="field narrow"><label>{{ form.solo_con_mantenimientos }} {{ form.solo_con_mantenimientos.label }}</label></div>
+	<button class="button" type="submit">Filtrar</button>
+	{% if filtrado %}<a class="button secondary" href="{% url 'mantenimiento:por_vehiculo' %}">Limpiar</a>{% endif %}
+</form>
+{% if filas %}
+<section class="table-wrap">
+	<div class="table-count">{{ filas|length }} vehículo{{ filas|length|pluralize:"s" }} · {{ total_ordenes }} mantenimiento{{ total_ordenes|pluralize:"s" }} · Costo total ${{ total_costo|floatformat:"2g" }} · Cobrado a clientes ${{ total_cobrado|floatformat:"2g" }}</div>
+	<table>
+		<thead><tr><th>Patente</th><th>Vehículo</th><th>Categoría</th><th>Estado</th><th class="num">Mantenimientos</th><th class="num">Preventivos</th><th class="num">Correctivos</th><th class="num">Pendientes</th><th>Último</th><th class="num">Costo total</th><th class="num">Cobrado a clientes</th><th><span class="sr-only">Acciones</span></th></tr></thead>
+		<tbody>
+		{% for v, costo, cobrado in filas %}
+		<tr>
+			<td><span class="person">{{ v.patente }}</span></td>
+			<td>{{ v.marca }} {{ v.modelo }}</td>
+			<td>{{ v.id_categoria.nombre_categoria }}</td>
+			<td><span class="badge {% if v.estado_operativo == 'ALQUILADO' %}alquilado{% elif v.estado_operativo != 'DISPONIBLE' %}inactive{% endif %}">{{ v.get_estado_operativo_display }}</span></td>
+			<td class="num">{{ v.cantidad }}</td>
+			<td class="num">{{ v.preventivos }}</td>
+			<td class="num">{{ v.correctivos }}</td>
+			<td class="num">{{ v.pendientes }}</td>
+			<td>{{ v.ultimo|date:"d/m/Y"|default:"—" }}</td>
+			<td class="num">${{ costo|floatformat:"2g" }}</td>
+			<td class="num">${{ cobrado|floatformat:"2g" }}</td>
+			<td><a class="button secondary" href="{% url 'mantenimiento:historial' v.pk %}">Ver historial</a></td>
+		</tr>
+		{% endfor %}
+		</tbody>
+	</table>
+</section>
+{% else %}<p class="muted section-title">No hay vehículos con esos filtros.</p>{% endif %}
+{% endblock %}
