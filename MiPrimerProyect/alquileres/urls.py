@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import views, views_abm
+from . import views, views_abm, views_combustible
 
 app_name = "alquileres"
 
@@ -15,6 +15,9 @@ urlpatterns = [
     path("alquileres/<int:pk>/entregar/<int:vehiculo_pk>/", views.entregar, name="entregar"),
     path("alquileres/<int:pk>/recibir/<int:vehiculo_pk>/", views.recibir, name="recibir"),
     path("alquileres/<int:pk>/comprobante/", views.comprobante, name="comprobante"),
+    # Panel de combustible (cargos por combustible faltante y precio por litro)
+    path("combustible/", views_combustible.panel, name="combustible"),
+    path("combustible/precio/", views_combustible.cambiar_precio, name="combustible_precio"),
     # ABM de tablas maestras
     path("clientes/", views_abm.clientes, name="clientes"),
     path("clientes/nuevo/", views_abm.cliente_alta, name="cliente_alta"),

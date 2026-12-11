@@ -9,6 +9,7 @@
 	</div>
 	<a class="button" href="{% url 'mantenimiento:registrar' %}"><span aria-hidden="true">＋</span> Nuevo mantenimiento</a>
 </section>
+{% include "mantenimiento/_menu.html" %}
 <form class="toolbar" method="get" novalidate>
 	<div class="field narrow">{{ form.estado.label_tag }}{{ form.estado }}</div>
 	<div class="field narrow">{{ form.tipo.label_tag }}{{ form.tipo }}</div>

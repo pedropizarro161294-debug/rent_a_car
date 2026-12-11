@@ -302,3 +302,26 @@ class RecepcionForm(forms.Form):
         if datos.get("otros_cargos") and len((datos.get("concepto_otros_cargos") or "").strip()) < 3:
             self.add_error("concepto_otros_cargos", "Indicá por qué se cobran los otros cargos.")
         return datos
+
+
+# ---------------------------------------------------------------- Paneles de cargos (combustible / mantenimiento)
+class FiltroCargosForm(forms.Form):
+    fecha_desde = forms.DateField(label="Desde", required=False, widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"))
+    fecha_hasta = forms.DateField(label="Hasta", required=False, widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"))
+    vehiculo = forms.ModelChoiceField(label="Vehículo", required=False, queryset=Vehiculo.objects.none(), empty_label="Todos")
+    cliente = forms.CharField(label="Cliente (apellido o DNI)", required=False, max_length=50)
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["vehiculo"].queryset = Vehiculo.objects.order_by("patente")
+
+    def clean(self):
+        datos = super().clean()
+        desde, hasta = datos.get("fecha_desde"), datos.get("fecha_hasta")
+        if desde and hasta and hasta < desde:
+            self.add_error("fecha_hasta", "La fecha \"hasta\" no puede ser anterior a \"desde\".")
+        return datos
+
+
+class PrecioLitroForm(forms.Form):
+    precio = forms.DecimalField(label="Precio por litro ($)", min_value=Decimal("0.01"), max_digits=10, decimal_places=2)
