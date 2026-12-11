@@ -224,6 +224,15 @@ class Command(BaseCommand):
             mant.estado = "FINALIZADO"
             mant.fecha_finalizacion = self.momento(fin, horas=[16, 17, 18])
             mant.save()
+            # Parte de las fallas detectadas en la devolución se le cobran al cliente.
+            if recepcion is not None and self.rnd.random() < 0.4:
+                CargoContrato.objects.create(
+                    id_contrato=recepcion.id_contrato, id_vehiculo=vehiculo, id_recepcion=recepcion, id_mantenimiento=mant,
+                    id_empleado=mant.id_empleado, tipo_cargo="MANTENIMIENTO", concepto=f"{mant.concepto_pago} ({vehiculo.patente})",
+                    cantidad=1, precio_unitario=mant.costo, importe=mant.costo, fecha_cargo=mant.fecha_finalizacion,
+                )
+                if self.rnd.random() < 0.85:
+                    self.pagar(recepcion.id_contrato, mant.costo, mant.fecha_finalizacion + timedelta(hours=2), concepto=mant.concepto_pago)
             HistorialMantenimiento.objects.create(
                 id_vehiculo=vehiculo, id_mantenimiento=mant, fecha=fin,
                 detalle=f"{mant.get_tipo_mantenimiento_display()}: {mant.descripcion} - {mant.concepto_pago}: ${costo:,}".replace(",", "."),

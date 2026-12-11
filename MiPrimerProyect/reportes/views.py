@@ -200,6 +200,8 @@ GRAFICOS = [
     ("2_donut_medios_de_pago.png", "Cobros por medio de pago", "Gráfico de dona."),
     ("3_lineas_facturacion_vs_objetivo.png", "Facturación mensual vs. objetivo", "Líneas con tendencia y media móvil."),
     ("4_heatmap_dia_hora.png", "Alquileres por día y hora", "Mapa de calor."),
+    ("6_barras_cargos_adicionales.png", "Cargos adicionales por mes", "Demora, combustible faltante y mantenimiento cobrado al cliente (barras apiladas)."),
+    ("7_mantenimiento_por_motivo.png", "Pagos de mantenimiento por motivo", "En qué se gasta y quién lo paga: empresa o cliente."),
 ]
 
 
