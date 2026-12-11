@@ -5,6 +5,7 @@ Cada reporte cruza datos de dos o más procesos transaccionales:
   1. Ranking de clientes por facturación ... Alquiler + Pagos + Recepción (recargos)
   2. Deudores con antigüedad de la deuda .... Alquiler + Pagos + Recepción (recargos)
   3. Rentabilidad por vehículo ............. Alquiler + Recepción + Mantenimiento (costos)
+  4. Cargos adicionales por concepto ....... Recepción (demora, combustible) + Mantenimiento + Pagos
 
 Cada función recibe los filtros ya validados y devuelve un `Reporte` con columnas,
 filas y totales listos para mostrar en pantalla (grilla paginada) o exportar a PDF.
@@ -19,7 +20,7 @@ from django.template.defaultfilters import floatformat
 from django.urls import reverse
 from django.utils import timezone
 
-from miprimerapp.models import ContratoAlquiler, DetalleContrato, Mantenimiento, Pago, Recepcion, Vehiculo
+from miprimerapp.models import CargoContrato, ContratoAlquiler, DetalleContrato, Mantenimiento, Pago, Vehiculo
 from miprimerapp.fechas import entre_fechas
 
 CERO = Decimal("0")
@@ -54,7 +55,8 @@ def _columnas(*definiciones):
 
 
 def _recargos_por_contrato(ids):
-    filas = Recepcion.objects.filter(id_contrato__in=ids).values("id_contrato").annotate(t=Sum("importe_recargo"))
+    """Cargos adicionales (demora, combustible, mantenimiento, otros) de cada contrato."""
+    filas = CargoContrato.objects.filter(id_contrato__in=ids).values("id_contrato").annotate(t=Sum("importe"))
     return {f["id_contrato"]: f["t"] or CERO for f in filas}
 
 
@@ -88,9 +90,9 @@ def ranking_clientes(desde, hasta, estado=""):
     total = sum((f["facturado"] for f in ordenadas), CERO)
     reporte = Reporte(
         titulo="Ranking de clientes por facturación",
-        procesos="Alquiler + Pagos + Recepción (recargos)",
+        procesos="Alquiler + Pagos + Recepción y Mantenimiento (cargos adicionales)",
         columnas=_columnas("#Puesto", "Cliente", "DNI", "#Alquileres", "#Días", "#Facturado", "#Cobrado", "#Saldo", "#% del total", "Último alquiler"),
-        nota="Facturado = total de los alquileres no anulados registrados en el período + recargos de sus devoluciones.",
+        nota="Facturado = total de los alquileres no anulados registrados en el período + sus cargos adicionales (demora, combustible, mantenimiento).",
     )
     acumulado = CERO
     for puesto, f in enumerate(ordenadas, start=1):
@@ -156,9 +158,9 @@ def deudores(desde, hasta, tramo=""):
     )
     ids = [c.pk for c in contratos]
     recargos, pagado = _recargos_por_contrato(ids), _pagado_por_contrato(ids)
-    ultima_recepcion = {
+    ultimo_cargo = {
         f["id_contrato"]: f["u"]
-        for f in Recepcion.objects.filter(id_contrato__in=ids).values("id_contrato").annotate(u=Max("fecha_recepcion"))
+        for f in CargoContrato.objects.filter(id_contrato__in=ids).values("id_contrato").annotate(u=Max("fecha_cargo"))
     }
 
     filas_datos = []
@@ -168,10 +170,10 @@ def deudores(desde, hasta, tramo=""):
         saldo = total - cobrado
         if saldo <= 0:
             continue
-        # El alquiler se paga antes del retiro; lo que queda después son recargos de la devolución.
+        # El alquiler se paga antes del retiro; lo que queda después son cargos adicionales.
         vence = c.fecha_inicio
-        if c.pk in ultima_recepcion and c.estado != "CONFIRMADO":
-            vence = timezone.localtime(ultima_recepcion[c.pk]).date()
+        if c.pk in ultimo_cargo and c.estado != "CONFIRMADO":
+            vence = timezone.localtime(ultimo_cargo[c.pk]).date()
         dias = (hoy - vence).days
         filas_datos.append({"c": c, "total": total, "cobrado": cobrado, "saldo": saldo, "vence": vence, "dias": dias, "tramo": _tramo(dias)})
 
@@ -186,9 +188,9 @@ def deudores(desde, hasta, tramo=""):
     nombres = dict(TRAMOS)
     reporte = Reporte(
         titulo="Deudores con antigüedad de la deuda",
-        procesos="Alquiler + Pagos + Recepción (recargos)",
+        procesos="Alquiler + Pagos + Recepción y Mantenimiento (cargos adicionales)",
         columnas=_columnas("Contrato", "Cliente", "Estado", "Vence", "#Días", "Tramo", "#Total a pagar", "#Pagado", "#Saldo"),
-        nota="Vence: fecha de retiro (el alquiler se paga antes de la entrega) o, si quedó un recargo, la fecha de la devolución. Días = días transcurridos desde el vencimiento al día de hoy.",
+        nota="Vence: fecha de retiro (el alquiler se paga antes de la entrega) o, si quedó un cargo adicional, la fecha del último cargo. Días = días transcurridos desde el vencimiento al día de hoy.",
     )
     for f in filas_datos:
         c = f["c"]
@@ -236,8 +238,9 @@ def rentabilidad_vehiculos(desde, hasta, categoria=None):
         alquileres[d["id_vehiculo"]] += 1
     recargos = {
         f["id_vehiculo"]: f["t"] or CERO
-        for f in Recepcion.objects.filter(id_vehiculo__in=ids, **entre_fechas("fecha_recepcion", desde, hasta))
-        .values("id_vehiculo").annotate(t=Sum("importe_recargo"))
+        for f in CargoContrato.objects.filter(id_vehiculo__in=ids, **entre_fechas("fecha_cargo", desde, hasta))
+        .exclude(id_contrato__estado="ANULADO")
+        .values("id_vehiculo").annotate(t=Sum("importe"))
     }
     mant = {
         f["id_vehiculo"]: f
@@ -264,8 +267,8 @@ def rentabilidad_vehiculos(desde, hasta, categoria=None):
 
     reporte = Reporte(
         titulo="Rentabilidad por vehículo",
-        procesos="Alquiler + Recepción (recargos) + Mantenimiento (costos)",
-        columnas=_columnas("Patente", "Vehículo", "Categoría", "#Alquileres", "#Días", "#Ocupación", "#Ingresos alquiler", "#Recargos", "#Mant.", "#Costo mant.", "#Resultado", "#Margen"),
+        procesos="Alquiler + Recepción y Mantenimiento (cargos adicionales) + Mantenimiento (costos)",
+        columnas=_columnas("Patente", "Vehículo", "Categoría", "#Alquileres", "#Días", "#Ocupación", "#Ingresos alquiler", "#Cargos adic.", "#Mant.", "#Costo mant.", "#Resultado", "#Margen"),
         nota=f"Ingresos netos de descuento y sin IVA. Costo: mantenimientos finalizados del período. Ocupación = días alquilados / {dias_periodo} días del período.",
     )
     for f in datos:
@@ -299,10 +302,67 @@ def rentabilidad_vehiculos(desde, hasta, categoria=None):
     ]
     mejor = datos[0]["v"].patente if datos else "—"
     reporte.resumen = [
-        ("Ingresos (alquiler + recargos)", pesos(ing + rec), f"{len(datos)} vehículos"),
+        ("Ingresos (alquiler + cargos adicionales)", pesos(ing + rec), f"{len(datos)} vehículos"),
         ("Costo de mantenimiento", pesos(cos), "Órdenes finalizadas"),
         ("Resultado", pesos(res), f"Margen {porcentaje(res * 100 / (ing + rec)) if ing + rec else '—'}"),
         ("Ocupación media de la flota", porcentaje(ocupacion), f"Más rentable: {mejor}"),
+    ]
+    return reporte
+
+
+# ---------------------------------------------------------------- 4. Cargos adicionales por concepto
+def cargos_adicionales(desde, hasta, tipo=""):
+    """Cada cargo extra con su concepto (p. ej. "Cargo por combustible: 25 L faltantes",
+    "Pago por luz de giro quemada"), cuánto ya se cobró de su contrato y el saldo."""
+    cargos = (
+        CargoContrato.objects.filter(**entre_fechas("fecha_cargo", desde, hasta))
+        .exclude(id_contrato__estado="ANULADO")
+        .select_related("id_contrato__id_cliente", "id_vehiculo")
+        .order_by("fecha_cargo", "id_cargo")
+    )
+    if tipo:
+        cargos = cargos.filter(tipo_cargo=tipo)
+    cargos = list(cargos)
+    nombres = dict(CargoContrato.TIPO_CARGO)
+    reporte = Reporte(
+        titulo="Cargos adicionales por concepto",
+        procesos="Recepción (demora, combustible) + Mantenimiento (cobrado al cliente) + Pagos",
+        columnas=_columnas("Fecha", "Contrato", "Cliente", "Patente", "Tipo", "Concepto", "#Cantidad", "#Precio unit.", "#Importe", "Estado del cobro"),
+        nota="Cargos que se suman al alquiler al recibir el vehículo o al finalizar un mantenimiento cobrado al cliente. "
+             "Estado del cobro: Cobrado si los pagos del contrato ya cubren el alquiler y sus cargos hasta este.",
+    )
+    contratos = {c.id_contrato_id for c in cargos}
+    pagado = _pagado_por_contrato(contratos)
+    # Un cargo está cobrado si los pagos del contrato cubren el alquiler y todos los cargos hasta él.
+    acumulado, cobrado = {}, {}
+    todos = CargoContrato.objects.filter(id_contrato__in=contratos).select_related("id_contrato").order_by("fecha_cargo", "id_cargo")
+    for cargo in todos:
+        acumulado[cargo.id_contrato_id] = acumulado.get(cargo.id_contrato_id, cargo.id_contrato.monto_total) + cargo.importe
+        cobrado[cargo.pk] = pagado.get(cargo.id_contrato_id, CERO) >= acumulado[cargo.id_contrato_id]
+    por_tipo = defaultdict(lambda: [0, CERO])
+    for c in cargos:
+        por_tipo[c.tipo_cargo][0] += 1
+        por_tipo[c.tipo_cargo][1] += c.importe
+        unidad = " L" if c.tipo_cargo == "COMBUSTIBLE" else " días" if c.tipo_cargo == "DEMORA" else ""
+        reporte.filas.append([
+            celda(timezone.localtime(c.fecha_cargo).strftime("%d/%m/%Y")),
+            celda(c.id_contrato.numero_contrato, url=reverse("alquileres:detalle", args=[c.id_contrato_id])),
+            celda(f"{c.id_contrato.id_cliente.apellido}, {c.id_contrato.id_cliente.nombre}"),
+            celda(c.id_vehiculo.patente if c.id_vehiculo else "—"),
+            celda(nombres.get(c.tipo_cargo, c.tipo_cargo)),
+            celda(c.concepto),
+            celda(f"{floatformat(c.cantidad, '-2g')}{unidad}", num=True),
+            celda(pesos(c.precio_unitario), num=True),
+            celda(pesos(c.importe), num=True),
+            celda("Cobrado" if cobrado.get(c.pk) else "Pendiente", cls="" if cobrado.get(c.pk) else "resultado-negativo"),
+        ])
+    total = sum((c.importe for c in cargos), CERO)
+    reporte.totales = [
+        celda("Totales"), celda(f"{len(cargos)} cargos"), celda(""), celda(""), celda(""), celda(""), celda(""), celda(""),
+        celda(pesos(total), num=True), celda(""),
+    ]
+    reporte.resumen = [
+        (nombres[t], pesos(por_tipo[t][1]), f"{por_tipo[t][0]} cargo(s)") for t, _ in CargoContrato.TIPO_CARGO
     ]
     return reporte
 

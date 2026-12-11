@@ -5,12 +5,12 @@ from django.core.paginator import Paginator
 from django.shortcuts import render
 from django.utils import timezone
 
-from miprimerapp.models import ContratoAlquiler, DetalleContrato, Mantenimiento, Pago, Recepcion, Vehiculo
+from miprimerapp.models import CargoContrato, ContratoAlquiler, DetalleContrato, Mantenimiento, Pago, Vehiculo
 from miprimerapp.fechas import entre_fechas
 from usuarios.seguridad import permiso_requerido
 
 from . import consolidados
-from .forms import DeudoresForm, PeriodoForm, RankingClientesForm, RentabilidadForm
+from .forms import CargosAdicionalesForm, DeudoresForm, PeriodoForm, RankingClientesForm, RentabilidadForm
 
 
 @permiso_requerido("reportes.consultar")
@@ -21,9 +21,19 @@ def tablero(request):
     contratos = ContratoAlquiler.objects.filter(**entre_fechas("fecha_contrato", desde, hasta))
     validos = contratos.exclude(estado="ANULADO")
     alquileres = validos.aggregate(cantidad=Count("pk"), total=Sum("monto_total"))
-    recargos = (
-        Recepcion.objects.filter(**entre_fechas("fecha_recepcion", desde, hasta)).aggregate(total=Sum("importe_recargo"))["total"] or 0
+    # Cargos adicionales del período (demora, combustible, mantenimiento cobrado, otros), con su concepto.
+    cargos = (
+        CargoContrato.objects.filter(**entre_fechas("fecha_cargo", desde, hasta))
+        .exclude(id_contrato__estado="ANULADO")
+        .select_related("id_contrato__id_cliente", "id_vehiculo")
+        .order_by("fecha_cargo", "id_cargo")
     )
+    recargos = cargos.aggregate(total=Sum("importe"))["total"] or 0
+    nombres_cargo = dict(CargoContrato.TIPO_CARGO)
+    cargos_por_tipo = [
+        {"tipo": nombres_cargo[f["tipo_cargo"]], **f}
+        for f in cargos.values("tipo_cargo").annotate(cantidad=Count("pk"), total=Sum("importe")).order_by("-total")
+    ]
     por_estado = [
         (texto, contratos.filter(estado=valor).count()) for valor, texto in ContratoAlquiler.ESTADO_CONTRATO
     ]
@@ -69,6 +79,12 @@ def tablero(request):
         pendientes=Count("pk", filter=Q(estado="PENDIENTE")),
         costo=Sum("costo", filter=Q(estado="FINALIZADO")),
     )
+    pagos_mant = (
+        mantenimientos.filter(estado="FINALIZADO", costo__gt=0)
+        .select_related("id_vehiculo")
+        .prefetch_related("cargos__id_contrato")
+        .order_by("fecha_mantenimiento", "id_mantenimiento")
+    )
     mant_vehiculo = (
         mantenimientos.values("id_vehiculo", "id_vehiculo__patente")
         .annotate(cantidad=Count("pk"), costo=Sum("costo", filter=Q(estado="FINALIZADO")))
@@ -84,6 +100,9 @@ def tablero(request):
             "hasta": hasta,
             "alquileres": alquileres,
             "recargos": recargos,
+            "cargos": cargos,
+            "cargos_por_tipo": cargos_por_tipo,
+            "pagos_mant": pagos_mant,
             "facturado": (alquileres["total"] or 0) + recargos,
             "por_estado": por_estado,
             "cobros": cobros,
@@ -152,6 +171,14 @@ def rentabilidad(request):
     desde, hasta = form.periodo()
     reporte = consolidados.rentabilidad_vehiculos(desde, hasta, _filtro(form, "categoria"))
     return _consolidado(request, form, reporte, "reportes:rentabilidad")
+
+
+@permiso_requerido("reportes.consolidados")
+def cargos_adicionales(request):
+    form = CargosAdicionalesForm(request.GET or None)
+    desde, hasta = form.periodo()
+    reporte = consolidados.cargos_adicionales(desde, hasta, _filtro(form, "tipo") or "")
+    return _consolidado(request, form, reporte, "reportes:cargos_adicionales")
 
 
 # ---------------------------------------------------------------- Parcial 2 (M1): gráficos de analitica.py

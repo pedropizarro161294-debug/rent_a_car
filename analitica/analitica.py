@@ -132,7 +132,11 @@ def leer_datos(conexion, zona):
         JOIN categoria_vehiculo cat ON cat.ID_CATEGORIA = v.ID_CATEGORIA
     """)
     pagos = consultar(conexion, "SELECT ID_PAGO, ID_CONTRATO, IMPORTE, MEDIO_PAGO, FECHA_PAGO, ESTADO FROM pago")
-    recepciones = consultar(conexion, "SELECT ID_CONTRATO, FECHA_RECEPCION, DIAS_DEMORA, IMPORTE_RECARGO FROM recepcion")
+    # Cargos adicionales (demora, combustible, mantenimiento cobrado al cliente, otros) de cargo_contrato.
+    recepciones = consultar(conexion, """
+        SELECT ID_CONTRATO, FECHA_CARGO AS FECHA_RECEPCION, TIPO_CARGO, IMPORTE AS IMPORTE_RECARGO
+        FROM cargo_contrato
+    """)
     mantenimientos = consultar(conexion, """
         SELECT m.ID_VEHICULO, m.FECHA_MANTENIMIENTO, m.TIPO_MANTENIMIENTO, m.COSTO, m.ESTADO
         FROM mantenimiento m

@@ -38,6 +38,32 @@ class MantenimientoForm(forms.Form):
 class FinalizarMantenimientoForm(forms.Form):
     descripcion = forms.CharField(label="Trabajo realizado", min_length=5, widget=forms.Textarea(attrs={"rows": 3}))
     costo = forms.DecimalField(label="Costo ($)", min_value=0, max_digits=12, decimal_places=2, initial=0)
+    concepto_pago = forms.CharField(
+        label="Motivo del pago",
+        required=False,
+        max_length=200,
+        help_text="Por qué se pagó. Ej.: Pago por luz de giro quemada. Se muestra en el comprobante y los reportes.",
+    )
+    cobrar_al_cliente = forms.BooleanField(
+        label="Cobrar al cliente",
+        required=False,
+        help_text="La falla viene de la devolución: el costo se suma al saldo del alquiler con este motivo.",
+    )
+
+    def __init__(self, *args, mantenimiento=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        if mantenimiento is not None:
+            from .servicios import concepto_por_defecto
+
+            self.fields["concepto_pago"].initial = concepto_por_defecto(mantenimiento)
+            if not mantenimiento.id_recepcion_id:
+                del self.fields["cobrar_al_cliente"]
+
+    def clean(self):
+        datos = super().clean()
+        if datos.get("cobrar_al_cliente") and not datos.get("costo"):
+            self.add_error("costo", "Para cobrarle al cliente indicá el costo.")
+        return datos
 
 
 class ConsultaMantenimientoForm(forms.Form):

@@ -1,0 +1,172 @@
+"""Devolución del profesor: cargo por combustible faltante y motivo de cada pago/cargo."""
+from datetime import timedelta
+from decimal import Decimal
+from unittest import mock
+
+from django.urls import reverse
+
+from mantenimiento import servicios as mant
+from miprimerapp.models import CargoContrato, HistorialMantenimiento, Mantenimiento
+from notificaciones.models import Configuracion
+from usuarios.tests import ingresar
+
+from . import servicios
+from .tests_circuito import ESTADO, CircuitoBase
+
+
+class CalculoCombustibleTests(CircuitoBase):
+    def test_litros_faltantes_por_nivel(self):
+        precio = Decimal("3500")
+        self.assertEqual(servicios.calcular_cargo_combustible(50, "LLENO", "1/2", precio), (Decimal("25.00"), Decimal("87500.00")))
+        self.assertEqual(servicios.calcular_cargo_combustible(60, "LLENO", "3/4", precio), (Decimal("15.00"), Decimal("52500.00")))
+        self.assertEqual(servicios.calcular_cargo_combustible(80, "LLENO", "RESERVA", precio), (Decimal("70.00"), Decimal("245000.00")))
+        # Vuelve igual o con más de lo que salió: no se cobra.
+        self.assertEqual(servicios.calcular_cargo_combustible(50, "LLENO", "LLENO", precio), (Decimal("0.00"), Decimal("0.00")))
+        self.assertEqual(servicios.calcular_cargo_combustible(50, "1/2", "3/4", precio), (Decimal("0.00"), Decimal("0.00")))
+
+    def test_precio_por_litro_configurable(self):
+        self.assertEqual(servicios.precio_litro_combustible(), Decimal("3500.00"))  # cargado por la migración
+        Configuracion.objects.filter(clave="combustible.precio_litro").update(valor="4200")
+        self.assertEqual(servicios.precio_litro_combustible(), Decimal("4200.00"))
+
+
+class CargoCombustibleTests(CircuitoBase):
+    def setUp(self):
+        super().setUp()
+        type(self.v1).objects.filter(pk=self.v1.pk).update(capacidad_tanque=50)
+        self.pagar()
+        self.entregar(self.v1)
+        self.entregar(self.v2)
+
+    def test_vuelve_con_medio_tanque_y_demora(self):
+        un_dia_tarde = self.contrato.fecha_fin + timedelta(days=1)
+        with mock.patch("django.utils.timezone.localdate", return_value=un_dia_tarde):
+            recepcion = self.recibir(self.v1, nivel_combustible="1/2")
+        # Demora: 10000 + IVA = 12100. Combustible: 25 L x 3500 = 87500.
+        self.assertEqual((recepcion.litros_faltantes, recepcion.precio_litro), (Decimal("25.00"), Decimal("3500.00")))
+        self.assertEqual(recepcion.importe_combustible, Decimal("87500.00"))
+        self.assertEqual(recepcion.importe_recargo, Decimal("99600.00"))
+        self.assertEqual(self.contrato.total_recargos(), Decimal("99600.00"))
+        self.assertEqual(self.contrato.saldo(), Decimal("99600.00"))
+        tipos = list(CargoContrato.objects.values_list("tipo_cargo", "importe"))
+        self.assertEqual(tipos, [("DEMORA", Decimal("12100.00")), ("COMBUSTIBLE", Decimal("87500.00"))])
+        combustible = CargoContrato.objects.get(tipo_cargo="COMBUSTIBLE")
+        self.assertIn("25 L faltantes", combustible.concepto)
+        self.assertIn("AB123CD", combustible.concepto)
+
+    def test_vuelve_lleno_no_hay_cargo(self):
+        recepcion = self.recibir(self.v1)
+        self.assertEqual(recepcion.importe_combustible, 0)
+        self.assertFalse(CargoContrato.objects.exists())
+        self.assertEqual(self.contrato.saldo(), 0)
+
+    def test_otros_cargos_llevan_su_concepto(self):
+        self.recibir(self.v1, otros_cargos=Decimal("8000"), concepto_otros_cargos="Limpieza de tapizado")
+        cargo = CargoContrato.objects.get()
+        self.assertEqual((cargo.tipo_cargo, cargo.importe), ("OTRO", Decimal("8000.00")))
+        self.assertTrue(cargo.concepto.startswith("Limpieza de tapizado"))
+
+    def test_pago_toma_el_concepto_de_lo_pendiente(self):
+        self.recibir(self.v1, nivel_combustible="3/4")
+        self.assertIn("Cargo por combustible", servicios.concepto_sugerido(self.contrato))
+        pago = self.pagar()
+        self.assertIn("Cargo por combustible: 12,5 L faltantes", pago.concepto)
+        self.assertEqual(self.contrato.saldo(), 0)
+        # El primer pago fue el del alquiler.
+        self.assertEqual(self.contrato.pagos.first().concepto, f"Alquiler {self.contrato.numero_contrato}")
+
+    def test_aparece_en_detalle_comprobante_y_reportes(self):
+        self.recibir(self.v1, nivel_combustible="1/4")  # 37,5 L x 3500 = 131250
+        self.pagar(medio_pago="EFECTIVO")
+        ingresar(self.client, self.admin.nombre_usuario)
+        for url in (
+            reverse("alquileres:detalle", args=[self.contrato.pk]),
+            reverse("alquileres:comprobante", args=[self.contrato.pk]),
+            reverse("reportes:tablero"),
+            reverse("reportes:cargos_adicionales"),
+        ):
+            r = self.client.get(url)
+            self.assertContains(r, "Cargo por combustible: 37,5 L faltantes", msg_prefix=url)
+            self.assertContains(r, "131.250,00", msg_prefix=url)
+        r = self.client.get(reverse("reportes:cargos_adicionales") + "?tipo=COMBUSTIBLE&exportar=pdf")
+        self.assertContains(r, "Cargos adicionales por concepto")
+        self.assertContains(r, "Cobrado")
+
+    def test_pantalla_de_recepcion_muestra_el_precio_por_litro(self):
+        ingresar(self.client, self.empleado.nombre_usuario)
+        url = reverse("alquileres:recibir", args=[self.contrato.pk, self.v1.pk])
+        r = self.client.get(url)
+        self.assertContains(r, "3.500,00 por litro")
+        r = self.client.post(url, {**ESTADO, "kilometraje": 1300, "nivel_combustible": "1/2", "otros_cargos": "0"})
+        self.assertRedirects(r, reverse("alquileres:detalle", args=[self.contrato.pk]))
+        self.assertEqual(self.contrato.saldo(), Decimal("87500.00"))
+        # Otros cargos sin concepto: la pantalla lo pide.
+        url2 = reverse("alquileres:recibir", args=[self.contrato.pk, self.v2.pk])
+        r = self.client.post(url2, {**ESTADO, "kilometraje": 1300, "otros_cargos": "5000"})
+        self.assertEqual(r.status_code, 200)
+        self.assertContains(r, "Indicá por qué se cobran los otros cargos.")
+
+
+class MotivoPagoMantenimientoTests(CircuitoBase):
+    def setUp(self):
+        super().setUp()
+        self.pagar()
+        self.entregar(self.v1)
+        self.recepcion = self.recibir(self.v1, informe_devolucion="Luz de giro izquierda quemada", requiere_mantenimiento=True)
+        self.m = Mantenimiento.objects.get()
+
+    def test_motivo_por_defecto_y_cobro_al_cliente(self):
+        self.assertEqual(mant.concepto_por_defecto(self.m), "Pago por luz de giro izquierda quemada")
+        mant.finalizar_mantenimiento(
+            self.m, descripcion="Cambio de lámpara", costo=Decimal("15000"), usuario=self.admin, cobrar_al_cliente=True,
+        )
+        self.m.refresh_from_db()
+        self.assertEqual(self.m.concepto_pago, "Pago por luz de giro izquierda quemada")
+        cargo = CargoContrato.objects.get()
+        self.assertEqual((cargo.tipo_cargo, cargo.importe, cargo.id_mantenimiento), ("MANTENIMIENTO", Decimal("15000.00"), self.m))
+        self.assertEqual(self.contrato.saldo(), Decimal("15000.00"))
+        self.assertIn("Pago por luz de giro izquierda quemada", HistorialMantenimiento.objects.get().detalle)
+        pago = self.pagar()
+        self.assertIn("Pago por luz de giro izquierda quemada", pago.concepto)
+
+    def test_sin_cobrar_al_cliente_es_costo_de_la_empresa(self):
+        mant.finalizar_mantenimiento(
+            self.m, descripcion="Cambio de lámpara", costo=Decimal("15000"), usuario=self.admin,
+            concepto_pago="Pago por luz de giro quemada",
+        )
+        self.assertFalse(CargoContrato.objects.exists())
+        self.assertEqual(self.contrato.saldo(), 0)
+        ingresar(self.client, self.admin.nombre_usuario)
+        for url in (reverse("reportes:tablero"), reverse("mantenimiento:consulta"), reverse("mantenimiento:detalle", args=[self.m.pk])):
+            self.assertContains(self.client.get(url), "Pago por luz de giro quemada", msg_prefix=url)
+
+    def test_por_pantalla_aparece_en_comprobante_y_reportes(self):
+        ingresar(self.client, self.admin.nombre_usuario)
+        url = reverse("mantenimiento:detalle", args=[self.m.pk])
+        r = self.client.get(url)
+        self.assertContains(r, "Pago por luz de giro izquierda quemada")  # motivo sugerido
+        self.assertContains(r, "Cobrar al cliente")
+        r = self.client.post(url, {
+            "descripcion": "Cambio de lámpara de giro", "costo": "15000",
+            "concepto_pago": "Pago por luz de giro quemada", "cobrar_al_cliente": "on",
+        })
+        self.assertRedirects(r, url)
+        self.pagar()
+        for destino in (
+            reverse("alquileres:detalle", args=[self.contrato.pk]),
+            reverse("alquileres:comprobante", args=[self.contrato.pk]),
+            reverse("reportes:tablero"),
+            reverse("reportes:cargos_adicionales") + "?tipo=MANTENIMIENTO",
+        ):
+            self.assertContains(self.client.get(destino), "Pago por luz de giro quemada", msg_prefix=destino)
+
+    def test_preventivo_no_ofrece_cobrar_al_cliente(self):
+        mant.finalizar_mantenimiento(self.m, descripcion="Cambio de lámpara", costo=Decimal("0"), usuario=self.admin)
+        self.v2.refresh_from_db()
+        otro = mant.registrar_mantenimiento(
+            self.v1, tipo="PREVENTIVO", fecha=self.hoy, reporte_falla="", plan="Service 10.000 km", usuario=self.admin,
+        )
+        ingresar(self.client, self.admin.nombre_usuario)
+        r = self.client.get(reverse("mantenimiento:detalle", args=[otro.pk]))
+        self.assertNotContains(r, "Cobrar al cliente")
+        self.assertContains(r, "Pago por service 10.000 km")

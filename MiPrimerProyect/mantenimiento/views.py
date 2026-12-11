@@ -72,7 +72,7 @@ def _mantenimiento(pk):
 @permiso_requerido("mantenimiento.gestionar")
 def detalle(request, pk):
     mantenimiento = _mantenimiento(pk)
-    form = FinalizarMantenimientoForm(request.POST or None)
+    form = FinalizarMantenimientoForm(request.POST or None, mantenimiento=mantenimiento)
     if request.method == "POST" and form.is_valid():
         try:
             servicios.finalizar_mantenimiento(mantenimiento, usuario=request.usuario, **form.cleaned_data)
