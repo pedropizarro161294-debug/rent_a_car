@@ -24,7 +24,7 @@ class PeriodoForm(forms.Form):
 
 
 # ---------------------------------------------------------------- Parcial 2: reportes consolidados
-from miprimerapp.models import CategoriaVehiculo, ContratoAlquiler  # noqa: E402
+from miprimerapp.models import CargoContrato, CategoriaVehiculo, ContratoAlquiler  # noqa: E402
 
 from .consolidados import TRAMOS, periodo_por_defecto  # noqa: E402
 
@@ -70,3 +70,7 @@ class RentabilidadForm(ConsolidadoForm):
     categoria = forms.ModelChoiceField(
         label="Categoría", required=False, empty_label="Todas", queryset=CategoriaVehiculo.objects.order_by("nombre_categoria")
     )
+
+
+class CargosAdicionalesForm(ConsolidadoForm):
+    tipo = forms.ChoiceField(label="Tipo de cargo", required=False, choices=[("", "Todos")] + CargoContrato.TIPO_CARGO)

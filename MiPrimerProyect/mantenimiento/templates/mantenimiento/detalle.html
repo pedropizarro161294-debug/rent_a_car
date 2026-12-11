@@ -24,7 +24,8 @@
 	{% if m.plan_mantenimiento %}<p class="section-title"><b>Plan:</b> {{ m.plan_mantenimiento }}</p>{% endif %}
 	{% if m.estado == "FINALIZADO" %}
 	<p class="section-title"><b>Trabajo realizado:</b> {{ m.descripcion }}</p>
-	<p class="section-title"><b>Costo:</b> ${{ m.costo|floatformat:"2g" }} · <b>Finalizado:</b> {{ m.fecha_finalizacion|date:"d/m/Y H:i" }}</p>
+	<p class="section-title"><b>Costo:</b> ${{ m.costo|floatformat:"2g" }}{% if m.concepto_pago %} · <b>Motivo del pago:</b> {{ m.concepto_pago }}{% endif %} · <b>Finalizado:</b> {{ m.fecha_finalizacion|date:"d/m/Y H:i" }}</p>
+	{% for c in m.cargos.all %}<p class="section-title"><b>Cobrado al cliente</b> en el contrato <a href="{% url 'alquileres:detalle' c.id_contrato_id %}">{{ c.id_contrato.numero_contrato }}</a>: {{ c.concepto }} ${{ c.importe|floatformat:"2g" }}</p>{% endfor %}
 	{% endif %}
 </section>
 {% if m.estado == "PENDIENTE" %}
@@ -37,6 +38,8 @@
 		<div class="form-grid">
 			<div class="campo full">{{ form.descripcion.label_tag }}{{ form.descripcion }}{{ form.descripcion.errors }}</div>
 			<div class="campo">{{ form.costo.label_tag }}{{ form.costo }}{{ form.costo.errors }}</div>
+			<div class="campo">{{ form.concepto_pago.label_tag }}{{ form.concepto_pago }}<span class="helptext">{{ form.concepto_pago.help_text }}</span>{{ form.concepto_pago.errors }}</div>
+			{% if form.cobrar_al_cliente %}<div class="campo full"><label>{{ form.cobrar_al_cliente }} {{ form.cobrar_al_cliente.label }} ({{ m.id_recepcion.id_contrato.numero_contrato }})</label><span class="helptext">{{ form.cobrar_al_cliente.help_text }}</span>{{ form.cobrar_al_cliente.errors }}</div>{% endif %}
 		</div>
 		<div class="form-actions"><button class="button" type="submit">Finalizar mantenimiento</button></div>
 	</form>

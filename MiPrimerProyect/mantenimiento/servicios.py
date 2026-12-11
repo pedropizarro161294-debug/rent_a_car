@@ -2,8 +2,10 @@
 
     1. Registrar el mantenimiento (preventivo, o correctivo desde una devolución con fallas)
        -> el vehículo queda EN_MANTENIMIENTO y no se puede alquilar.
-    2. Finalizarlo con el trabajo realizado y su costo
-       -> pasa al historial del vehículo y, si no tiene otro pendiente, vuelve a DISPONIBLE.
+    2. Finalizarlo con el trabajo realizado, su costo y el motivo del pago
+       ("Pago por luz de giro quemada") -> pasa al historial del vehículo y, si no tiene
+       otro pendiente, vuelve a DISPONIBLE. Si la falla viene de una devolución, el costo se
+       puede cobrar al cliente: queda como cargo del contrato con ese mismo concepto.
 """
 from django.core.exceptions import ValidationError
 from django.db import transaction
@@ -11,7 +13,7 @@ from django.utils import timezone
 
 from alquileres.servicios import cambiar_estado_operativo, pesos, redondear
 from auditoria.servicios import instantanea, registrar
-from miprimerapp.models import HistorialMantenimiento, Mantenimiento, Vehiculo
+from miprimerapp.models import CargoContrato, HistorialMantenimiento, Mantenimiento, Vehiculo
 
 
 def registrar_mantenimiento(vehiculo, *, tipo, fecha, reporte_falla, plan, usuario, recepcion=None):
@@ -42,9 +44,20 @@ def registrar_mantenimiento(vehiculo, *, tipo, fecha, reporte_falla, plan, usuar
     return mantenimiento
 
 
-def finalizar_mantenimiento(mantenimiento, *, descripcion, costo, usuario):
+def concepto_por_defecto(mantenimiento, descripcion=""):
+    """"Pago por <falla o trabajo>", p. ej. "Pago por luz de giro izquierda quemada"."""
+    texto = (mantenimiento.reporte_falla or descripcion or mantenimiento.plan_mantenimiento or "mantenimiento").strip()
+    texto = texto.splitlines()[0].rstrip(".")
+    return f"Pago por {texto[:1].lower()}{texto[1:]}"[:255]
+
+
+def finalizar_mantenimiento(mantenimiento, *, descripcion, costo, usuario, concepto_pago="", cobrar_al_cliente=False):
     with transaction.atomic():
-        mantenimiento = Mantenimiento.objects.select_for_update().select_related("id_vehiculo").get(pk=mantenimiento.pk)
+        mantenimiento = (
+            Mantenimiento.objects.select_for_update()
+            .select_related("id_vehiculo", "id_recepcion__id_contrato")
+            .get(pk=mantenimiento.pk)
+        )
         if mantenimiento.estado != "PENDIENTE":
             raise ValidationError("El mantenimiento ya está finalizado.")
         descripcion = (descripcion or "").strip()
@@ -53,19 +66,46 @@ def finalizar_mantenimiento(mantenimiento, *, descripcion, costo, usuario):
         costo = redondear(costo or 0)
         if costo < 0:
             raise ValidationError("El costo no puede ser negativo.")
+        concepto_pago = (concepto_pago or "").strip()
+        if costo > 0 and not concepto_pago:
+            concepto_pago = concepto_por_defecto(mantenimiento, descripcion)
+        contrato = mantenimiento.id_recepcion.id_contrato if mantenimiento.id_recepcion_id else None
+        if cobrar_al_cliente:
+            if contrato is None:
+                raise ValidationError("Solo se cobra al cliente un mantenimiento que viene de una devolución con fallas.")
+            if costo <= 0:
+                raise ValidationError("Para cobrarle al cliente indicá el costo del mantenimiento.")
         antes = instantanea(mantenimiento)
         mantenimiento.descripcion = descripcion
         mantenimiento.costo = costo
+        mantenimiento.concepto_pago = concepto_pago[:255] or None
         mantenimiento.estado = "FINALIZADO"
         mantenimiento.fecha_finalizacion = timezone.now()
-        mantenimiento.save(update_fields=["descripcion", "costo", "estado", "fecha_finalizacion"])
+        mantenimiento.save(update_fields=["descripcion", "costo", "concepto_pago", "estado", "fecha_finalizacion"])
         registrar(usuario, mantenimiento, antes, "FINALIZACION", f"Finalización del mantenimiento {mantenimiento.pk} de {mantenimiento.id_vehiculo.patente}")
 
+        detalle = f"{mantenimiento.get_tipo_mantenimiento_display()}: {descripcion}"
+        if costo > 0:
+            detalle += f" - {concepto_pago}: ${pesos(costo)}"
+        if cobrar_al_cliente:
+            detalle += f" (cobrado al cliente en el contrato {contrato.numero_contrato})"
+            CargoContrato.objects.create(
+                id_contrato=contrato,
+                id_vehiculo=mantenimiento.id_vehiculo,
+                id_recepcion=mantenimiento.id_recepcion,
+                id_mantenimiento=mantenimiento,
+                id_empleado=usuario,
+                tipo_cargo="MANTENIMIENTO",
+                concepto=f"{concepto_pago} ({mantenimiento.id_vehiculo.patente})"[:255],
+                cantidad=1,
+                precio_unitario=costo,
+                importe=costo,
+            )
         HistorialMantenimiento.objects.create(
             id_vehiculo=mantenimiento.id_vehiculo,
             id_mantenimiento=mantenimiento,
             fecha=timezone.localdate(),
-            detalle=f"{mantenimiento.get_tipo_mantenimiento_display()}: {descripcion} (costo ${pesos(costo)})",
+            detalle=detalle,
         )
 
         vehiculo = Vehiculo.objects.select_for_update().get(pk=mantenimiento.id_vehiculo_id)

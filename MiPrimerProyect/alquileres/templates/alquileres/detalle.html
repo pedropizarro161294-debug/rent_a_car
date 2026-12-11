@@ -64,7 +64,7 @@
 			<td>
 				{% if r.recepcion %}
 					{{ r.recepcion.fecha_recepcion|date:"d/m/Y H:i" }} · {{ r.recepcion.kilometraje }} km · {{ r.recepcion.get_nivel_combustible_display }}<br><span class="muted">{{ r.recepcion.estado_vehiculo }} ({{ r.recepcion.id_empleado.nombre_usuario }})</span>
-					{% if r.recepcion.importe_recargo %}<br>Recargo ${{ r.recepcion.importe_recargo|floatformat:"2g" }}{% if r.recepcion.dias_demora %} ({{ r.recepcion.dias_demora }} día{{ r.recepcion.dias_demora|pluralize }} de demora){% endif %}{% endif %}
+					{% if r.recepcion.importe_recargo %}<br>Recargos ${{ r.recepcion.importe_recargo|floatformat:"2g" }}{% if r.recepcion.dias_demora %} · {{ r.recepcion.dias_demora }} día{{ r.recepcion.dias_demora|pluralize }} de demora{% endif %}{% if r.recepcion.importe_combustible %} · {{ r.recepcion.litros_faltantes|floatformat:"-2" }} L de combustible{% endif %}{% endif %}
 					{% with m=r.recepcion.mantenimientos.first %}{% if m %}<br><span class="badge inactive">Enviado a mantenimiento</span>{% if "mantenimiento.gestionar" in permisos %} <a href="{% url 'mantenimiento:detalle' m.pk %}">Ver orden {{ m.pk }}</a>{% endif %}{% endif %}{% endwith %}
 				{% elif r.entrega %}
 					{% if "alquileres.finalizar" in permisos %}<a class="button" href="{% url 'alquileres:recibir' contrato.pk r.vehiculo.pk %}">Recibir</a>{% else %}Pendiente{% endif %}
@@ -80,15 +80,39 @@
 	</table>
 </section>
 
+{% if cargos %}
+<h2 class="section-title">Cargos adicionales</h2>
+<section class="table-wrap">
+	<table>
+		<thead><tr><th>Fecha</th><th>Tipo</th><th>Concepto</th><th class="num">Cantidad</th><th class="num">Precio unit.</th><th class="num">Importe</th><th>Registró</th></tr></thead>
+		<tbody>
+		{% for c in cargos %}
+		<tr>
+			<td>{{ c.fecha_cargo|date:"d/m/Y H:i" }}</td>
+			<td>{{ c.get_tipo_cargo_display }}</td>
+			<td>{{ c.concepto }}{% if c.id_mantenimiento_id and "mantenimiento.gestionar" in permisos %} <a href="{% url 'mantenimiento:detalle' c.id_mantenimiento_id %}">Ver orden {{ c.id_mantenimiento_id }}</a>{% endif %}</td>
+			<td class="num">{{ c.cantidad|floatformat:"-2" }}{% if c.tipo_cargo == "COMBUSTIBLE" %} L{% elif c.tipo_cargo == "DEMORA" %} días{% endif %}</td>
+			<td class="num">${{ c.precio_unitario|floatformat:"2g" }}</td>
+			<td class="num">${{ c.importe|floatformat:"2g" }}</td>
+			<td>{{ c.id_empleado.nombre_usuario }}</td>
+		</tr>
+		{% endfor %}
+		<tr><td colspan="5" class="num"><b>Total cargos adicionales</b></td><td class="num"><b>${{ contrato.total_recargos|floatformat:"2g" }}</b></td><td></td></tr>
+		</tbody>
+	</table>
+</section>
+{% endif %}
+
 <h2 class="section-title">Pagos</h2>
 {% if pagos %}
 <section class="table-wrap">
 	<table>
-		<thead><tr><th>Fecha</th><th>Medio</th><th>Referencia</th><th class="num">Importe</th><th>Registró</th><th>Estado</th><th><span class="sr-only">Acciones</span></th></tr></thead>
+		<thead><tr><th>Fecha</th><th>Concepto</th><th>Medio</th><th>Referencia</th><th class="num">Importe</th><th>Registró</th><th>Estado</th><th><span class="sr-only">Acciones</span></th></tr></thead>
 		<tbody>
 		{% for p in pagos %}
 		<tr>
 			<td>{{ p.fecha_pago|date:"d/m/Y H:i" }}</td>
+			<td>{{ p.concepto|default:"—" }}</td>
 			<td>{{ p.get_medio_pago_display }}</td>
 			<td>{% if p.datos_tarjeta %}Tarjeta terminada en {{ p.datos_tarjeta }}{% elif p.comprobante_bancario %}Comprobante {{ p.comprobante_bancario }}{% else %}—{% endif %}</td>
 			<td class="num">${{ p.importe|floatformat:"2g" }}</td>

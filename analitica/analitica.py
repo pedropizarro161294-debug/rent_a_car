@@ -12,6 +12,9 @@ negocio y se exporta como PNG para el informe.
   3. Líneas            ¿Se cumple el objetivo de facturación mensual? ¿Cuál es la tendencia?
   4. Heatmap           ¿Qué días y en qué horarios se concentran los alquileres?
   5. Dashboard         Tablero ejecutivo con KPIs y 4 gráficos (GridSpec).
+  6. Barras apiladas   ¿Cuánto se cobra por mes en cargos adicionales y por qué concepto
+                       (demora, combustible faltante, mantenimiento cobrado al cliente)?
+  7. Barras horiz.     ¿En qué se gasta el mantenimiento (motivo del pago) y quién lo paga?
 
 Uso (desde la carpeta del proyecto, con la base levantada):
 
@@ -132,9 +135,15 @@ def leer_datos(conexion, zona):
         JOIN categoria_vehiculo cat ON cat.ID_CATEGORIA = v.ID_CATEGORIA
     """)
     pagos = consultar(conexion, "SELECT ID_PAGO, ID_CONTRATO, IMPORTE, MEDIO_PAGO, FECHA_PAGO, ESTADO FROM pago")
-    recepciones = consultar(conexion, "SELECT ID_CONTRATO, FECHA_RECEPCION, DIAS_DEMORA, IMPORTE_RECARGO FROM recepcion")
+    # Cargos adicionales (demora, combustible, mantenimiento cobrado al cliente, otros) de cargo_contrato.
+    recepciones = consultar(conexion, """
+        SELECT ID_CONTRATO, ID_MANTENIMIENTO, FECHA_CARGO AS FECHA_RECEPCION, TIPO_CARGO, CANTIDAD,
+               IMPORTE AS IMPORTE_RECARGO
+        FROM cargo_contrato
+    """)
     mantenimientos = consultar(conexion, """
-        SELECT m.ID_VEHICULO, m.FECHA_MANTENIMIENTO, m.TIPO_MANTENIMIENTO, m.COSTO, m.ESTADO
+        SELECT m.ID_MANTENIMIENTO, m.ID_VEHICULO, m.FECHA_MANTENIMIENTO, m.TIPO_MANTENIMIENTO, m.COSTO, m.ESTADO,
+               m.CONCEPTO_PAGO, m.DESCRIPCION
         FROM mantenimiento m
     """)
     vehiculos = consultar(conexion, """
@@ -150,7 +159,7 @@ def leer_datos(conexion, zona):
 
     # Tipos: importes a float (numpy), fechas a datetime local.
     for df, cols in [(contratos, ["monto_total", "porcentaje_descuento"]), (detalles, ["subtotal"]),
-                     (pagos, ["importe"]), (recepciones, ["importe_recargo"]), (mantenimientos, ["costo"])]:
+                     (pagos, ["importe"]), (recepciones, ["importe_recargo", "cantidad"]), (mantenimientos, ["costo"])]:
         for c in cols:
             df[c] = pd.to_numeric(df[c]).astype(float)
     contratos["fecha_contrato"] = a_hora_local(contratos["fecha_contrato"], zona)
@@ -370,6 +379,82 @@ def g4_heatmap(t, ax, fig=None, compacto=False):
     return matriz
 
 
+TIPOS_CARGO = [("DEMORA", "Recargo por demora"), ("COMBUSTIBLE", "Combustible faltante"),
+               ("MANTENIMIENTO", "Mantenimiento cobrado al cliente"), ("OTRO", "Otros cargos")]
+
+
+def g6_cargos_adicionales(t, desde, hasta, ax):
+    """Pregunta 6: ¿cuánto se cobra por mes en cargos adicionales y por qué concepto?
+    (barras apiladas por tipo: demora, combustible, mantenimiento cobrado, otros)"""
+    c = t["recargos"].copy()
+    c["mes"] = c.fecha_recepcion.dt.to_period("M")
+    tabla = c.pivot_table(index="mes", columns="tipo_cargo", values="importe_recargo", aggfunc="sum", fill_value=0)
+    meses = pd.period_range(pd.Timestamp(desde), pd.Timestamp(hasta), freq="M")
+    tabla = tabla.reindex(meses, fill_value=0)
+    x = np.arange(len(tabla))
+    base = np.zeros(len(tabla))
+    for i, (tipo, nombre) in enumerate(TIPOS_CARGO):  # color fijo por tipo
+        valores = tabla[tipo].to_numpy() if tipo in tabla else np.zeros(len(tabla))
+        if not valores.any():
+            continue
+        ax.bar(x, valores, bottom=base, width=0.62, color=COLORES[i], label=nombre, edgecolor="white", linewidth=2)
+        base += valores
+    eje_meses(ax, tabla.index.to_timestamp())
+    ax.yaxis.set_major_formatter(FuncFormatter(millones))
+    ax.set_ylabel("Pesos")
+    ax.set_ylim(top=base.max() * 1.2 if base.max() else 1)
+    ax.legend(ncol=4, loc="upper left")
+    combustible = c[c.tipo_cargo == "COMBUSTIBLE"]
+    ax.set_title("6. Cargos adicionales por mes y concepto", pad=26)
+    litros = f"{combustible.cantidad.sum():,.1f}".replace(",", "X").replace(".", ",").replace("X", ".")
+    subtitulo = (f"Total {pesos(c.importe_recargo.sum())} · combustible: {litros} L faltantes = "
+                 f"{pesos(combustible.importe_recargo.sum())} · demora: {pesos(c.loc[c.tipo_cargo == 'DEMORA', 'importe_recargo'].sum())}")
+    ax.text(0, 1.03, subtitulo.replace("$", r"\$"), transform=ax.transAxes, color=TINTA_SUAVE)
+    return tabla
+
+
+def motivo_corto(texto):
+    texto = (texto or "Mantenimiento sin motivo").strip()
+    return texto if len(texto) <= 48 else texto[:46] + "…"
+
+
+def g7_mantenimiento_por_motivo(t, todos_los_cargos, ax, maximo=10):
+    """Pregunta 7: ¿en qué se gasta el mantenimiento y quién lo paga? (motivo del pago,
+    barras horizontales apiladas: pagado por la empresa / cobrado al cliente)"""
+    m = t["mantenimientos"]
+    m = m[(m.estado == "FINALIZADO") & (m.costo > 0)].copy()
+    if m.empty:
+        ax.text(0.5, 0.5, "Sin pagos de mantenimiento en el período", ha="center", va="center", transform=ax.transAxes)
+        ax.axis("off")
+        return m
+    cobrado = todos_los_cargos[todos_los_cargos.tipo_cargo == "MANTENIMIENTO"].groupby("id_mantenimiento")["importe_recargo"].sum()
+    m["cliente"] = m.id_mantenimiento.map(cobrado).fillna(0).clip(upper=m.costo)
+    m["empresa"] = m.costo - m.cliente
+    m["motivo"] = m.concepto_pago.fillna(m.descripcion).map(motivo_corto)
+    tabla = m.groupby("motivo")[["empresa", "cliente", "costo"]].sum().sort_values("costo", ascending=False)
+    resto = tabla.iloc[maximo:]
+    tabla = tabla.iloc[:maximo]
+    if len(resto):
+        tabla.loc[f"Otros ({len(resto)} motivos)"] = resto.sum()
+    tabla = tabla.iloc[::-1]  # el de mayor costo arriba
+    y = np.arange(len(tabla))
+    ax.barh(y, tabla.empresa, color=COLORES[0], label="Pagado por la empresa", height=0.62, edgecolor="white", linewidth=2)
+    ax.barh(y, tabla.cliente, left=tabla.empresa, color=COLORES[1], label="Cobrado al cliente", height=0.62, edgecolor="white", linewidth=2)
+    ax.set_yticks(y)
+    ax.set_yticklabels(tabla.index)
+    ax.grid(axis="x")
+    ax.grid(axis="y", visible=False)
+    ax.xaxis.set_major_formatter(FuncFormatter(millones))
+    for yi, total in zip(y, tabla.costo):
+        ax.text(total, yi, f"  {pesos(total)}", va="center", color=TINTA, fontsize=9)
+    ax.set_xlim(right=tabla.costo.max() * 1.22)
+    ax.legend(loc="lower right")
+    ax.set_title("7. Pagos de mantenimiento por motivo", pad=26)
+    subtitulo = f"{len(m)} pagos · costo {pesos(m.costo.sum())} · cobrado a clientes {pesos(m.cliente.sum())}"
+    ax.text(0, 1.03, subtitulo.replace("$", r"\$"), transform=ax.transAxes, color=TINTA_SUAVE)
+    return tabla
+
+
 def g5_dashboard(t, serie, indicadores, desde, hasta, todas_las_categorias, salida):
     """Tablero ejecutivo: fila de KPIs + 4 gráficos en una sola figura (GridSpec)."""
     fig = plt.figure(figsize=(16, 10))
@@ -469,6 +554,14 @@ def main(argv=None):
     rutas.append(guardar(fig, args.salida, "4_heatmap_dia_hora.png"))
 
     rutas.append(g5_dashboard(t, serie, indicadores, args.desde, args.hasta, todas_las_categorias, args.salida))
+
+    fig, ax = plt.subplots(figsize=(12, 5.2))
+    g6_cargos_adicionales(t, args.desde, args.hasta, ax)
+    rutas.append(guardar(fig, args.salida, "6_barras_cargos_adicionales.png"))
+
+    fig, ax = plt.subplots(figsize=(12, 6))
+    g7_mantenimiento_por_motivo(t, datos[3], ax)
+    rutas.append(guardar(fig, args.salida, "7_mantenimiento_por_motivo.png"))
 
     # Resumen numérico (también en CSV para el informe).
     resumen = pd.Series(indicadores, name="valor")

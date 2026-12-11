@@ -1,0 +1,5 @@
+<div class="reportes-menu" role="navigation" aria-label="Mantenimiento">
+	<a href="{% url 'mantenimiento:consulta' %}"{% if request.resolver_match.url_name == 'consulta' %} aria-current="page"{% endif %}><strong>Órdenes de mantenimiento</strong><small>Pendientes y finalizadas, preventivas y correctivas.</small></a>
+	<a href="{% url 'mantenimiento:pagos' %}"{% if request.resolver_match.url_name == 'pagos' %} aria-current="page"{% endif %}><strong>Pagos de mantenimiento</strong><small>Costo de cada trabajo con el motivo del pago y quién lo pagó.</small></a>
+	<a href="{% url 'mantenimiento:por_vehiculo' %}"{% if request.resolver_match.url_name == 'por_vehiculo' %} aria-current="page"{% endif %}><strong>Historial por vehículo</strong><small>Todos los mantenimientos de cada auto.</small></a>
+</div>

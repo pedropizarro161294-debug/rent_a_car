@@ -20,6 +20,10 @@
 	{% else %}
 	<p class="notice">Se devuelve en término: no hay recargo por demora.</p>
 	{% endif %}
+	<p class="notice" id="aviso-combustible" data-capacidad="{{ vehiculo.capacidad_tanque }}" data-precio="{{ precio_litro|stringformat:'s' }}" data-salida="{{ entrega.nivel_combustible }}">
+		Tanque de {{ vehiculo.capacidad_tanque }} L, salió con nivel <b>{{ entrega.get_nivel_combustible_display|lower }}</b>. Si vuelve con menos, se cobran automáticamente los litros faltantes a <b>${{ precio_litro|floatformat:"2g" }} por litro</b> (precio de la empresa).
+		<span id="cargo-combustible"></span>
+	</p>
 	<form method="post" novalidate>
 		{% csrf_token %}
 		{% if form.non_field_errors %}<div class="form-errors">{{ form.non_field_errors }}</div>{% endif %}
@@ -31,4 +35,24 @@
 		<div class="form-actions"><a class="button secondary" href="{% url 'alquileres:detalle' contrato.pk %}">Volver</a><button class="button" type="submit">Registrar devolución</button></div>
 	</form>
 </section>
+{{ niveles_js|json_script:"niveles-combustible" }}
+<script>
+(function () {
+	const aviso = document.getElementById("aviso-combustible");
+	const select = document.getElementById("id_nivel_combustible");
+	const salida = document.getElementById("cargo-combustible");
+	const niveles = JSON.parse(document.getElementById("niveles-combustible").textContent);
+	if (!aviso || !select) return;
+	const capacidad = Number(aviso.dataset.capacidad), precio = Number(aviso.dataset.precio);
+	function actualizar() {
+		const diferencia = (niveles[aviso.dataset.salida] || 1) - (niveles[select.value] || 1);
+		if (diferencia <= 0) { salida.textContent = "Con el nivel elegido no hay cargo por combustible."; return; }
+		const litros = Math.round(capacidad * diferencia * 100) / 100;
+		const importe = (litros * precio).toLocaleString("es-AR", {minimumFractionDigits: 2, maximumFractionDigits: 2});
+		salida.innerHTML = "Con el nivel elegido: <b>" + litros.toLocaleString("es-AR") + " L faltantes = $" + importe + "</b>.";
+	}
+	select.addEventListener("change", actualizar);
+	actualizar();
+})();
+</script>
 {% endblock %}

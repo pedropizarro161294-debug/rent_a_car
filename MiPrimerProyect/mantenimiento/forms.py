@@ -1,7 +1,7 @@
 from django import forms
 from django.utils import timezone
 
-from miprimerapp.models import Mantenimiento, Vehiculo
+from miprimerapp.models import CategoriaVehiculo, Mantenimiento, Vehiculo
 
 
 class VehiculoField(forms.ModelChoiceField):
@@ -38,6 +38,32 @@ class MantenimientoForm(forms.Form):
 class FinalizarMantenimientoForm(forms.Form):
     descripcion = forms.CharField(label="Trabajo realizado", min_length=5, widget=forms.Textarea(attrs={"rows": 3}))
     costo = forms.DecimalField(label="Costo ($)", min_value=0, max_digits=12, decimal_places=2, initial=0)
+    concepto_pago = forms.CharField(
+        label="Motivo del pago",
+        required=False,
+        max_length=200,
+        help_text="Por qué se pagó. Ej.: Pago por luz de giro quemada. Se muestra en el comprobante y los reportes.",
+    )
+    cobrar_al_cliente = forms.BooleanField(
+        label="Cobrar al cliente",
+        required=False,
+        help_text="La falla viene de la devolución: el costo se suma al saldo del alquiler con este motivo.",
+    )
+
+    def __init__(self, *args, mantenimiento=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        if mantenimiento is not None:
+            from .servicios import concepto_por_defecto
+
+            self.fields["concepto_pago"].initial = concepto_por_defecto(mantenimiento)
+            if not mantenimiento.id_recepcion_id:
+                del self.fields["cobrar_al_cliente"]
+
+    def clean(self):
+        datos = super().clean()
+        if datos.get("cobrar_al_cliente") and not datos.get("costo"):
+            self.add_error("costo", "Para cobrarle al cliente indicá el costo.")
+        return datos
 
 
 class ConsultaMantenimientoForm(forms.Form):
@@ -48,3 +74,29 @@ class ConsultaMantenimientoForm(forms.Form):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["vehiculo"].queryset = Vehiculo.objects.order_by("patente")
+
+
+class PagosMantenimientoForm(forms.Form):
+    fecha_desde = forms.DateField(label="Desde", required=False, widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"))
+    fecha_hasta = forms.DateField(label="Hasta", required=False, widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"))
+    vehiculo = forms.ModelChoiceField(label="Vehículo", required=False, queryset=Vehiculo.objects.none(), empty_label="Todos")
+    tipo = forms.ChoiceField(label="Tipo", required=False, choices=[("", "Todos"), *Mantenimiento.TIPO_MANTENIMIENTO])
+    cobrado = forms.ChoiceField(
+        label="¿Quién pagó?", required=False,
+        choices=[("", "Todos"), ("SI", "Cobrado al cliente"), ("NO", "Pagado por la empresa")],
+    )
+    motivo = forms.CharField(label="Motivo", required=False, max_length=60)
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["vehiculo"].queryset = Vehiculo.objects.order_by("patente")
+
+
+class FlotaForm(forms.Form):
+    buscar = forms.CharField(label="Patente, marca o modelo", required=False, max_length=50)
+    categoria = forms.ModelChoiceField(label="Categoría", required=False, queryset=CategoriaVehiculo.objects.none(), empty_label="Todas")
+    solo_con_mantenimientos = forms.BooleanField(label="Solo con mantenimientos", required=False)
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["categoria"].queryset = CategoriaVehiculo.objects.order_by("nombre_categoria")

@@ -1,3 +1,4 @@
+from decimal import Decimal
 import unicodedata
 
 from django.contrib.auth.hashers import check_password, make_password
@@ -161,6 +162,8 @@ class Vehiculo(models.Model):
     id_categoria = models.ForeignKey(CategoriaVehiculo, models.PROTECT, db_column="ID_CATEGORIA", related_name="vehiculos")
     fecha_alta = models.DateField(db_column="FECHA_ALTA", auto_now_add=True)
     estado = models.CharField(db_column="ESTADO", max_length=10, choices=ESTADO_REGISTRO, default="ACTIVO")
+    # Litros del tanque lleno: se usa para calcular el cargo por combustible faltante en la devolución.
+    capacidad_tanque = models.PositiveSmallIntegerField(db_column="CAPACIDAD_TANQUE", default=50)
 
     class Meta:
         managed = True
@@ -222,6 +225,8 @@ class Pago(models.Model):
     comprobante_bancario = models.CharField(db_column="COMPROBANTE_BANCARIO", max_length=100, blank=True, null=True)
     fecha_pago = models.DateTimeField(db_column="FECHA_PAGO", default=timezone.now)
     estado = models.CharField(db_column="ESTADO", max_length=15, choices=ESTADO_PAGO, default="REGISTRADO")
+    # Qué se está pagando: "Alquiler A-00000012", "Cargo por combustible", "Pago por luz de giro quemada"...
+    concepto = models.CharField(db_column="CONCEPTO", max_length=255, blank=True, null=True)
 
     class Meta:
         managed = True
@@ -285,7 +290,8 @@ class ContratoAlquiler(models.Model):
 
     # ---- Importes derivados (no se guardan: se calculan desde pagos y recepciones)
     def total_recargos(self):
-        return self.recepciones.aggregate(t=models.Sum("importe_recargo"))["t"] or 0
+        """Cargos extra del contrato: demora, combustible, mantenimiento cobrado al cliente y otros."""
+        return self.cargos.aggregate(t=models.Sum("importe"))["t"] or 0
 
     def total_a_pagar(self):
         return self.monto_total + self.total_recargos()
@@ -327,6 +333,14 @@ NIVELES_COMBUSTIBLE = [
     ("1/4", "1/4"),
     ("RESERVA", "Reserva"),
 ]
+# Fracción del tanque que representa cada nivel (la reserva se toma como 1/8 de tanque).
+FRACCION_COMBUSTIBLE = {
+    "LLENO": Decimal("1"),
+    "3/4": Decimal("0.75"),
+    "1/2": Decimal("0.5"),
+    "1/4": Decimal("0.25"),
+    "RESERVA": Decimal("0.125"),
+}
 
 
 class Entrega(models.Model):
@@ -367,8 +381,12 @@ class Recepcion(models.Model):
     nivel_combustible = models.CharField(db_column="NIVEL_COMBUSTIBLE", max_length=20, choices=NIVELES_COMBUSTIBLE)
     estado_vehiculo = models.CharField(db_column="ESTADO_VEHICULO", max_length=255)
     informe_devolucion = models.TextField(db_column="INFORME_DEVOLUCION", blank=True, null=True)
-    # Recargo por días de demora y otros cargos (combustible, daños). Suma al saldo del contrato.
+    # Recargos de la devolución. IMPORTE_RECARGO = demora + combustible + otros cargos; el detalle
+    # de cada uno (con su concepto) queda en cargo_contrato y suma al saldo del contrato.
     dias_demora = models.PositiveIntegerField(db_column="DIAS_DEMORA", default=0)
+    litros_faltantes = models.DecimalField(db_column="LITROS_FALTANTES", max_digits=6, decimal_places=2, default=0)
+    precio_litro = models.DecimalField(db_column="PRECIO_LITRO", max_digits=10, decimal_places=2, default=0)
+    importe_combustible = models.DecimalField(db_column="IMPORTE_COMBUSTIBLE", max_digits=12, decimal_places=2, default=0)
     importe_recargo = models.DecimalField(db_column="IMPORTE_RECARGO", max_digits=12, decimal_places=2, default=0)
     estado = models.CharField(db_column="ESTADO", max_length=15, default="REALIZADA")
 
@@ -411,6 +429,8 @@ class Mantenimiento(models.Model):
     plan_mantenimiento = models.TextField(db_column="PLAN_MANTENIMIENTO", blank=True, null=True)
     descripcion = models.TextField(db_column="DESCRIPCION", blank=True, null=True)
     costo = models.DecimalField(db_column="COSTO", max_digits=12, decimal_places=2, default=0)
+    # Motivo del pago del mantenimiento, p. ej. "Pago por luz de giro quemada".
+    concepto_pago = models.CharField(db_column="CONCEPTO_PAGO", max_length=255, blank=True, null=True)
     fecha_finalizacion = models.DateTimeField(db_column="FECHA_FINALIZACION", blank=True, null=True)
     estado = models.CharField(db_column="ESTADO", max_length=15, choices=ESTADO_MANTENIMIENTO, default="PENDIENTE")
 
@@ -439,3 +459,41 @@ class HistorialMantenimiento(models.Model):
 
     def __str__(self):
         return f"Historial {self.id_historial}"
+
+
+class CargoContrato(models.Model):
+    """Cargo extra de un contrato, con su concepto: recargo por demora, combustible faltante,
+    mantenimiento cobrado al cliente (p. ej. "Pago por luz de giro quemada") u otros.
+    Suma al total a pagar y al saldo del contrato, y se muestra en el detalle, el comprobante y los reportes."""
+
+    TIPO_CARGO = [
+        ("DEMORA", "Recargo por demora"),
+        ("COMBUSTIBLE", "Combustible faltante"),
+        ("MANTENIMIENTO", "Mantenimiento"),
+        ("OTRO", "Otros cargos"),
+    ]
+
+    id_cargo = models.AutoField(db_column="ID_CARGO", primary_key=True)
+    id_contrato = models.ForeignKey(ContratoAlquiler, models.PROTECT, db_column="ID_CONTRATO", related_name="cargos")
+    id_vehiculo = models.ForeignKey(Vehiculo, models.PROTECT, db_column="ID_VEHICULO", related_name="cargos", blank=True, null=True)
+    id_recepcion = models.ForeignKey(Recepcion, models.PROTECT, db_column="ID_RECEPCION", related_name="cargos", blank=True, null=True)
+    id_mantenimiento = models.ForeignKey(
+        Mantenimiento, models.PROTECT, db_column="ID_MANTENIMIENTO", related_name="cargos", blank=True, null=True
+    )
+    id_empleado = models.ForeignKey(Empleado, models.PROTECT, db_column="ID_EMPLEADO", related_name="cargos")
+    tipo_cargo = models.CharField(db_column="TIPO_CARGO", max_length=15, choices=TIPO_CARGO)
+    concepto = models.CharField(db_column="CONCEPTO", max_length=255)
+    cantidad = models.DecimalField(db_column="CANTIDAD", max_digits=10, decimal_places=2, default=1)
+    precio_unitario = models.DecimalField(db_column="PRECIO_UNITARIO", max_digits=12, decimal_places=2)
+    importe = models.DecimalField(db_column="IMPORTE", max_digits=12, decimal_places=2)
+    fecha_cargo = models.DateTimeField(db_column="FECHA_CARGO", default=timezone.now)
+
+    class Meta:
+        managed = True
+        db_table = "cargo_contrato"
+        ordering = ["fecha_cargo", "id_cargo"]
+        verbose_name = "cargo del contrato"
+        verbose_name_plural = "cargos del contrato"
+
+    def __str__(self):
+        return f"{self.concepto} - ${self.importe}"

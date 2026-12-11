@@ -19,9 +19,11 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 from django.utils import timezone
 
-from alquileres.servicios import calcular_importes, calcular_recargo_demora, redondear
+from alquileres.servicios import (
+    PRECIO_LITRO_POR_DEFECTO, calcular_cargo_combustible, calcular_importes, calcular_recargo_demora, litros, redondear,
+)
 from miprimerapp.models import (
-    CategoriaVehiculo, Cliente, ContratoAlquiler, DetalleContrato, Empleado, Entrega, HistorialMantenimiento,
+    CargoContrato, CategoriaVehiculo, Cliente, ContratoAlquiler, DetalleContrato, Empleado, Entrega, HistorialMantenimiento,
     Mantenimiento, Pago, Recepcion, Vehiculo,
 )
 from usuarios.models import Perfil
@@ -139,13 +141,13 @@ class Command(BaseCommand):
         )
         return contrato
 
-    def pagar(self, contrato, importe, cuando, estado="REGISTRADO"):
+    def pagar(self, contrato, importe, cuando, estado="REGISTRADO", concepto=None):
         medio = self.rnd.choices(["EFECTIVO", "TARJETA", "TRANSFERENCIA"], weights=[3, 5, 4])[0]
         return Pago.objects.create(
             id_contrato=contrato, id_empleado=self.empleado(), importe=redondear(importe), medio_pago=medio,
             datos_tarjeta=f"{self.rnd.randint(0, 9999):04d}" if medio == "TARJETA" else None,
             comprobante_bancario=f"TRF-{self.rnd.randint(100000, 999999)}" if medio == "TRANSFERENCIA" else None,
-            fecha_pago=cuando, estado=estado,
+            fecha_pago=cuando, estado=estado, concepto=concepto or f"Alquiler {contrato.numero_contrato}",
         )
 
     def pagar_alquiler(self, contrato, completo=True):
@@ -169,22 +171,41 @@ class Command(BaseCommand):
     def recibir(self, contrato, vehiculo, dia, falla=None):
         demora = max((dia - contrato.fecha_fin).days, 0)
         self.km[vehiculo.pk] += (contrato.cantidad_dias + demora) * self.rnd.randint(90, 320)
-        recargo = calcular_recargo_demora(vehiculo.id_categoria.tarifa, demora) if demora else Decimal("0")
-        if self.rnd.random() < 0.08:
-            recargo += Decimal(self.rnd.choice([15000, 25000, 40000]))  # combustible faltante
+        demora_importe = calcular_recargo_demora(vehiculo.id_categoria.tarifa, demora) if demora else Decimal("0")
+        # La mayoría vuelve con el tanque lleno; algunos con menos y se cobra el combustible faltante.
+        nivel = self.rnd.choices(["LLENO", "3/4", "1/2", "1/4"], weights=[88, 6, 4, 2])[0]
+        litros_faltantes, combustible = calcular_cargo_combustible(vehiculo.capacidad_tanque, "LLENO", nivel, PRECIO_LITRO_POR_DEFECTO)
+        recargo = demora_importe + combustible
         recepcion = Recepcion.objects.create(
             id_contrato=contrato, id_vehiculo=vehiculo, id_empleado=self.empleado(),
             fecha_recepcion=self.momento(dia, horas=[10, 12, 16, 17, 18, 19]), kilometraje=self.km[vehiculo.pk],
-            nivel_combustible=self.rnd.choice(["LLENO", "LLENO", "3/4", "1/2"]),
+            nivel_combustible=nivel,
             estado_vehiculo="Con observaciones" if falla else "Sin observaciones", informe_devolucion=falla,
-            dias_demora=demora, importe_recargo=recargo,
+            dias_demora=demora, litros_faltantes=litros_faltantes, precio_litro=PRECIO_LITRO_POR_DEFECTO,
+            importe_combustible=combustible, importe_recargo=recargo,
         )
+        conceptos = []
+        if demora_importe:
+            conceptos.append(self.cargo(recepcion, "DEMORA", f"Recargo por {demora} día(s) de demora ({vehiculo.patente})",
+                                        demora, calcular_recargo_demora(vehiculo.id_categoria.tarifa, 1), demora_importe))
+        if combustible:
+            conceptos.append(self.cargo(recepcion, "COMBUSTIBLE",
+                                        f"Cargo por combustible: {litros(litros_faltantes)} L faltantes (devuelto {nivel}) ({vehiculo.patente})",
+                                        litros_faltantes, PRECIO_LITRO_POR_DEFECTO, combustible))
         contrato.estado = "FINALIZADO"
         contrato.fecha_finalizacion = recepcion.fecha_recepcion
         contrato.save(update_fields=["estado", "fecha_finalizacion"])
         if recargo and (self.rnd.random() < 0.85 or dia < self.hoy - timedelta(days=200)):
-            self.pagar(contrato, recargo, recepcion.fecha_recepcion + timedelta(minutes=10))
+            self.pagar(contrato, recargo, recepcion.fecha_recepcion + timedelta(minutes=10), concepto=" + ".join(conceptos))
         return recepcion
+
+    def cargo(self, recepcion, tipo, concepto, cantidad, precio, importe):
+        CargoContrato.objects.create(
+            id_contrato=recepcion.id_contrato, id_vehiculo=recepcion.id_vehiculo, id_recepcion=recepcion,
+            id_empleado=recepcion.id_empleado, tipo_cargo=tipo, concepto=concepto, cantidad=cantidad,
+            precio_unitario=precio, importe=importe, fecha_cargo=recepcion.fecha_recepcion,
+        )
+        return concepto
 
     def mantenimiento(self, vehiculo, tipo, dia, dias_taller, recepcion=None, falla=None):
         mant = Mantenimiento.objects.create(
@@ -199,12 +220,22 @@ class Command(BaseCommand):
                 costo = int(costo * 1.6)
             mant.descripcion = "Service completo realizado" if tipo == "PREVENTIVO" else f"Reparación: {falla}"
             mant.costo = Decimal(costo)
+            mant.concepto_pago = "Pago por service de 10.000 km" if tipo == "PREVENTIVO" else f"Pago por {falla[:1].lower()}{falla[1:]}"
             mant.estado = "FINALIZADO"
             mant.fecha_finalizacion = self.momento(fin, horas=[16, 17, 18])
             mant.save()
+            # Parte de las fallas detectadas en la devolución se le cobran al cliente.
+            if recepcion is not None and self.rnd.random() < 0.4:
+                CargoContrato.objects.create(
+                    id_contrato=recepcion.id_contrato, id_vehiculo=vehiculo, id_recepcion=recepcion, id_mantenimiento=mant,
+                    id_empleado=mant.id_empleado, tipo_cargo="MANTENIMIENTO", concepto=f"{mant.concepto_pago} ({vehiculo.patente})",
+                    cantidad=1, precio_unitario=mant.costo, importe=mant.costo, fecha_cargo=mant.fecha_finalizacion,
+                )
+                if self.rnd.random() < 0.85:
+                    self.pagar(recepcion.id_contrato, mant.costo, mant.fecha_finalizacion + timedelta(hours=2), concepto=mant.concepto_pago)
             HistorialMantenimiento.objects.create(
                 id_vehiculo=vehiculo, id_mantenimiento=mant, fecha=fin,
-                detalle=f"{mant.get_tipo_mantenimiento_display()}: {mant.descripcion} (costo ${costo:,})".replace(",", "."),
+                detalle=f"{mant.get_tipo_mantenimiento_display()}: {mant.descripcion} - {mant.concepto_pago}: ${costo:,}".replace(",", "."),
             )
         return fin
 
