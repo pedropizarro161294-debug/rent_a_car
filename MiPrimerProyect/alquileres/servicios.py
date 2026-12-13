@@ -4,7 +4,8 @@ Circuito completo de un contrato:
     1. Registrar el alquiler  -> contrato CONFIRMADO, vehículos ALQUILADO (reservados).
     2. Registrar pagos        -> el saldo baja; la entrega exige saldo en cero.
     3. Entregar cada vehículo -> contrato EN_CURSO.
-    4. Recibir cada vehículo  -> recargo por demora u otros cargos (suma al saldo);
+    4. Recibir cada vehículo  -> recargo por demora, cargo por combustible faltante y otros
+                                 cargos, cada uno con su concepto en cargo_contrato (suma al saldo);
                                  el vehículo queda DISPONIBLE o EN_MANTENIMIENTO.
        Cuando se reciben todos, el contrato pasa a FINALIZADO.
     El alquiler solo se puede anular mientras está CONFIRMADO (nada entregado);
@@ -21,10 +22,15 @@ from django.utils import timezone
 
 from auditoria.servicios import instantanea, registrar
 from notificaciones.reglas import regla_pago_inusual
-from miprimerapp.models import ContratoAlquiler, DetalleContrato, Entrega, Pago, Recepcion, Vehiculo
+from miprimerapp.models import (
+    FRACCION_COMBUSTIBLE, CargoContrato, ContratoAlquiler, DetalleContrato, Entrega, Pago, Recepcion, Vehiculo,
+)
 
 TASA_IVA = Decimal("21")
 CENTAVOS = Decimal("0.01")
+# Precio por litro de combustible faltante si no está cargado en configuracion.
+CLAVE_PRECIO_LITRO = "combustible.precio_litro"
+PRECIO_LITRO_POR_DEFECTO = Decimal("3500")
 
 
 def redondear(valor):
@@ -151,7 +157,23 @@ def anular_alquiler(contrato, *, motivo, usuario):
 
 
 # ---------------------------------------------------------------- Pagos
-def registrar_pago(contrato, *, importe, medio_pago, datos_tarjeta, comprobante_bancario, usuario):
+def concepto_sugerido(contrato):
+    """Qué se está pagando según lo que todavía no está cubierto: primero el alquiler y
+    después los cargos extra en el orden en que se generaron, con su concepto.
+    Ej.: "Cargo por combustible: 25 L faltantes + Pago por luz de giro quemada"."""
+    pagado = Decimal(contrato.total_pagado())
+    partes = []
+    if pagado < contrato.monto_total:
+        partes.append(f"Alquiler {contrato.numero_contrato}")
+    cubierto = Decimal(contrato.monto_total)
+    for cargo in contrato.cargos.all():
+        cubierto += cargo.importe
+        if cubierto > pagado:
+            partes.append(cargo.concepto)
+    return (" + ".join(partes) or f"Alquiler {contrato.numero_contrato}")[:255]
+
+
+def registrar_pago(contrato, *, importe, medio_pago, datos_tarjeta, comprobante_bancario, usuario, concepto=""):
     with transaction.atomic():
         contrato = _bloquear_contrato(contrato)
         if contrato.estado == "ANULADO":
@@ -174,6 +196,7 @@ def registrar_pago(contrato, *, importe, medio_pago, datos_tarjeta, comprobante_
             datos_tarjeta=datos_tarjeta if medio_pago == "TARJETA" else None,
             comprobante_bancario=comprobante_bancario.strip() if medio_pago == "TRANSFERENCIA" else None,
             estado="REGISTRADO",
+            concepto=((concepto or "").strip() or concepto_sugerido(contrato))[:255],
         )
         # Parcial 2 (M3): regla en tiempo real "pago inusual", una vez confirmado el pago.
         transaction.on_commit(lambda: regla_pago_inusual(pago))
@@ -271,9 +294,33 @@ def calcular_recargo_demora(tarifa_diaria, dias_demora):
     return redondear(neto + neto * TASA_IVA / 100)
 
 
+def precio_litro_combustible():
+    """Precio por litro que fija la empresa (Notificaciones > Configuración). No es el del
+    surtidor: incluye el tiempo de ir a cargar. IVA incluido."""
+    from notificaciones.models import Configuracion
+
+    precio = Configuracion.obtener(CLAVE_PRECIO_LITRO, PRECIO_LITRO_POR_DEFECTO)
+    return redondear(precio if precio is not None and precio >= 0 else PRECIO_LITRO_POR_DEFECTO)
+
+
+def calcular_cargo_combustible(capacidad_tanque, nivel_entrega, nivel_recepcion, precio_litro):
+    """Litros faltantes = capacidad del tanque x (nivel con que se entregó - nivel con que volvió).
+    Devuelve (litros, importe). Si vuelve con el mismo nivel o más, no hay cargo."""
+    diferencia = FRACCION_COMBUSTIBLE.get(nivel_entrega, Decimal("1")) - FRACCION_COMBUSTIBLE.get(nivel_recepcion, Decimal("1"))
+    if diferencia <= 0:
+        return Decimal("0.00"), Decimal("0.00")
+    litros = redondear(Decimal(capacidad_tanque) * diferencia)
+    return litros, redondear(litros * Decimal(precio_litro))
+
+
+def litros(valor):
+    """25.00 -> "25"; 12.50 -> "12,5"."""
+    return f"{Decimal(valor).normalize():f}".replace(".", ",")
+
+
 def registrar_recepcion(
     contrato, vehiculo, *, kilometraje, nivel_combustible, estado_vehiculo, informe_devolucion,
-    otros_cargos, requiere_mantenimiento, usuario,
+    otros_cargos, requiere_mantenimiento, usuario, concepto_otros_cargos="",
 ):
     # Import local para evitar dependencia circular (mantenimiento usa cambiar_estado_operativo).
     from mantenimiento.servicios import registrar_mantenimiento
@@ -295,8 +342,15 @@ def registrar_recepcion(
         if requiere_mantenimiento and not (informe_devolucion or "").strip():
             raise ValidationError("Describí la falla en el informe para enviar el vehículo a mantenimiento.")
 
+        concepto_otros_cargos = (concepto_otros_cargos or "").strip() or "Otros cargos de la devolución"
+
         dias_demora = max((timezone.localdate() - contrato.fecha_fin).days, 0)
-        recargo = calcular_recargo_demora(detalle.tarifa_diaria, dias_demora) + otros_cargos
+        recargo_demora = calcular_recargo_demora(detalle.tarifa_diaria, dias_demora)
+        precio_litro = precio_litro_combustible()
+        litros_faltantes, importe_combustible = calcular_cargo_combustible(
+            vehiculo.capacidad_tanque, entrega.nivel_combustible, nivel_combustible, precio_litro
+        )
+        recargo = recargo_demora + importe_combustible + otros_cargos
         recepcion = Recepcion.objects.create(
             id_contrato=contrato,
             id_vehiculo=vehiculo,
@@ -306,8 +360,27 @@ def registrar_recepcion(
             estado_vehiculo=estado_vehiculo,
             informe_devolucion=(informe_devolucion or "").strip() or None,
             dias_demora=dias_demora,
+            litros_faltantes=litros_faltantes,
+            precio_litro=precio_litro,
+            importe_combustible=importe_combustible,
             importe_recargo=recargo,
         )
+        # Cada cargo queda con su concepto: así aparece en el detalle, el comprobante y los reportes.
+        if recargo_demora > 0:
+            _agregar_cargo(
+                recepcion, "DEMORA", f"Recargo por {dias_demora} día{'s' if dias_demora != 1 else ''} de demora ({vehiculo.patente})",
+                dias_demora, calcular_recargo_demora(detalle.tarifa_diaria, 1), recargo_demora, usuario,
+            )
+        if importe_combustible > 0:
+            _agregar_cargo(
+                recepcion, "COMBUSTIBLE",
+                f"Cargo por combustible: {litros(litros_faltantes)} L faltantes "
+                f"(entregado {entrega.get_nivel_combustible_display().lower()}, devuelto {recepcion.get_nivel_combustible_display().lower()}) "
+                f"a ${pesos(precio_litro)}/L ({vehiculo.patente})",
+                litros_faltantes, precio_litro, importe_combustible, usuario,
+            )
+        if otros_cargos > 0:
+            _agregar_cargo(recepcion, "OTRO", f"{concepto_otros_cargos} ({vehiculo.patente})", 1, otros_cargos, otros_cargos, usuario)
 
         if requiere_mantenimiento:
             registrar_mantenimiento(
@@ -330,3 +403,18 @@ def registrar_recepcion(
             contrato.save(update_fields=["estado", "fecha_finalizacion"])
             registrar(usuario, contrato, antes, "FINALIZACION", f"Devolución de los vehículos del contrato {contrato.numero_contrato}")
     return recepcion
+
+
+def _agregar_cargo(recepcion, tipo, concepto, cantidad, precio_unitario, importe, usuario):
+    return CargoContrato.objects.create(
+        id_contrato=recepcion.id_contrato,
+        id_vehiculo=recepcion.id_vehiculo,
+        id_recepcion=recepcion,
+        id_empleado=usuario,
+        tipo_cargo=tipo,
+        concepto=concepto[:255],
+        cantidad=cantidad,
+        precio_unitario=precio_unitario,
+        importe=importe,
+        fecha_cargo=recepcion.fecha_recepcion,
+    )

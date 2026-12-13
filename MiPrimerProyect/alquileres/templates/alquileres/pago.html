@@ -10,12 +10,16 @@
 </section>
 <section class="form-panel">
 	<p class="notice">El alquiler se paga por adelantado: los vehículos se entregan cuando el saldo queda en cero. Se puede pagar en partes (seña y saldo).</p>
+	{% if cargos %}
+	<p class="section-title"><b>Cargos adicionales del alquiler:</b></p>
+	<ul>{% for c in cargos %}<li>{{ c.concepto }}: ${{ c.importe|floatformat:"2g" }}</li>{% endfor %}</ul>
+	{% endif %}
 	<form method="post" novalidate>
 		{% csrf_token %}
 		{% if form.non_field_errors %}<div class="form-errors">{{ form.non_field_errors }}</div>{% endif %}
 		<div class="form-grid">
 			{% for field in form %}
-			<div class="campo">{{ field.label_tag }}{{ field }}{% if field.help_text %}<span class="helptext">{{ field.help_text }}</span>{% endif %}{{ field.errors }}</div>
+			<div class="campo{% if field.name == 'concepto' %} full{% endif %}">{{ field.label_tag }}{{ field }}{% if field.help_text %}<span class="helptext">{{ field.help_text }}</span>{% endif %}{{ field.errors }}</div>
 			{% endfor %}
 		</div>
 		<div class="form-actions"><a class="button secondary" href="{% url 'alquileres:detalle' contrato.pk %}">Volver</a><button class="button" type="submit">Registrar pago</button></div>

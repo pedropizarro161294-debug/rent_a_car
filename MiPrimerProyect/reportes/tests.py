@@ -97,7 +97,8 @@ class GraficosTests(BaseAlquiler):
         self.assertRedirects(r, reverse("reportes:graficos"))
         comando = run.call_args.args[0]
         self.assertTrue(comando[1].endswith("analitica.py"))
-        self.assertIn("--sqlite", comando)
+        # Le pasa la misma base que usa el sistema (SQLite en las pruebas, MySQL en la PC).
+        self.assertTrue("--sqlite" in comando or "--host" in comando)
         self.assertEqual(comando[comando.index("--desde") + 1], "2026-01-01")
 
     def test_imagen_solo_de_la_lista(self):

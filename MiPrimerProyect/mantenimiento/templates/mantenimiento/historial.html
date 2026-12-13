@@ -8,7 +8,7 @@
 		<p class="muted">{{ vehiculo.id_categoria.nombre_categoria }} · Último kilometraje registrado: {{ ultimo_km }} km · Costo total de mantenimiento: ${{ costo_total|floatformat:"2g" }}</p>
 	</div>
 	<div class="actions">
-		<a class="button secondary" href="{% url 'alquileres:vehiculos' %}">Volver</a>
+		<a class="button secondary" href="{% url 'mantenimiento:por_vehiculo' %}">Historial de la flota</a>
 		{% if vehiculo.estado == "ACTIVO" and vehiculo.estado_operativo != "ALQUILADO" %}<a class="button" href="{% url 'mantenimiento:registrar' %}?vehiculo={{ vehiculo.pk }}">Nuevo mantenimiento</a>{% endif %}
 	</div>
 </section>
@@ -29,10 +29,10 @@
 {% if historial %}
 <section class="table-wrap">
 	<table>
-		<thead><tr><th>Fecha</th><th>Orden</th><th>Detalle</th><th>Registró</th></tr></thead>
-		<tbody>{% for h in historial %}
-		<tr><td>{{ h.fecha|date:"d/m/Y" }}</td><td><a href="{% url 'mantenimiento:detalle' h.id_mantenimiento.pk %}">{{ h.id_mantenimiento.pk }}</a></td><td>{{ h.detalle }}</td><td>{{ h.id_mantenimiento.id_empleado.nombre_usuario }}</td></tr>
-		{% endfor %}</tbody>
+		<thead><tr><th>Fecha</th><th>Orden</th><th>Tipo</th><th>Falla / trabajo realizado</th><th>Motivo del pago</th><th class="num">Costo</th><th>Cobrado al cliente</th><th>Registró</th></tr></thead>
+		<tbody>{% for h in historial %}{% with m=h.id_mantenimiento %}
+		<tr><td>{{ h.fecha|date:"d/m/Y" }}</td><td><a href="{% url 'mantenimiento:detalle' m.pk %}">{{ m.pk }}</a></td><td>{{ m.get_tipo_mantenimiento_display }}</td><td>{% if m.reporte_falla %}{{ m.reporte_falla }}<br>{% endif %}<span class="muted">{{ m.descripcion|default:h.detalle }}</span></td><td>{{ m.concepto_pago|default:"—" }}</td><td class="num">${{ m.costo|floatformat:"2g" }}</td><td>{% for c in m.cargos.all %}<a href="{% url 'alquileres:detalle' c.id_contrato_id %}">{{ c.id_contrato.numero_contrato }}</a>{% empty %}No{% endfor %}</td><td>{{ m.id_empleado.nombre_usuario }}</td></tr>
+		{% endwith %}{% endfor %}</tbody>
 	</table>
 </section>
 {% else %}<p class="muted section-title">Sin mantenimientos finalizados.</p>{% endif %}

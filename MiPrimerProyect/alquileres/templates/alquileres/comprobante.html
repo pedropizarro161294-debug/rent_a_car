@@ -70,21 +70,24 @@
 		<tr class="total"><td>Total</td><td class="num">${{ contrato.monto_total|floatformat:"2g" }}</td></tr>
 	</table>
 	{% if contrato.estado != "ANULADO" %}
-	{% if recepciones %}
-	<h3>Recargos de la devolución</h3>
+	{% if cargos %}
+	<h3>Cargos adicionales</h3>
 	<table>
-		<thead><tr><th>Patente</th><th>Devolución</th><th class="num">Días de demora</th><th class="num">Recargo</th></tr></thead>
-		<tbody>{% for r in recepciones %}<tr><td>{{ r.id_vehiculo.patente }}</td><td>{{ r.fecha_recepcion|date:"d/m/Y H:i" }}</td><td class="num">{{ r.dias_demora }}</td><td class="num">${{ r.importe_recargo|floatformat:"2g" }}</td></tr>{% endfor %}</tbody>
+		<thead><tr><th>Fecha</th><th>Tipo</th><th>Concepto</th><th class="num">Cantidad</th><th class="num">Precio unit.</th><th class="num">Importe</th></tr></thead>
+		<tbody>{% for c in cargos %}<tr><td>{{ c.fecha_cargo|date:"d/m/Y" }}</td><td>{{ c.get_tipo_cargo_display }}</td><td>{{ c.concepto }}</td><td class="num">{{ c.cantidad|floatformat:"-2" }}{% if c.tipo_cargo == "COMBUSTIBLE" %} L{% elif c.tipo_cargo == "DEMORA" %} d{% endif %}</td><td class="num">${{ c.precio_unitario|floatformat:"2g" }}</td><td class="num">${{ c.importe|floatformat:"2g" }}</td></tr>{% endfor %}
+		<tr><td colspan="5" class="num"><b>Total cargos adicionales</b></td><td class="num"><b>${{ contrato.total_recargos|floatformat:"2g" }}</b></td></tr></tbody>
 	</table>
 	{% endif %}
 	<h3>Pagos</h3>
 	{% if pagos %}
 	<table>
-		<thead><tr><th>Fecha</th><th>Medio</th><th>Referencia</th><th class="num">Importe</th></tr></thead>
-		<tbody>{% for p in pagos %}<tr><td>{{ p.fecha_pago|date:"d/m/Y H:i" }}</td><td>{{ p.get_medio_pago_display }}</td><td>{% if p.datos_tarjeta %}Tarjeta **** {{ p.datos_tarjeta }}{% elif p.comprobante_bancario %}Comp. {{ p.comprobante_bancario }}{% else %}—{% endif %}</td><td class="num">${{ p.importe|floatformat:"2g" }}</td></tr>{% endfor %}</tbody>
+		<thead><tr><th>Fecha</th><th>Concepto</th><th>Medio</th><th>Referencia</th><th class="num">Importe</th></tr></thead>
+		<tbody>{% for p in pagos %}<tr><td>{{ p.fecha_pago|date:"d/m/Y H:i" }}</td><td>{{ p.concepto|default:"—" }}</td><td>{{ p.get_medio_pago_display }}</td><td>{% if p.datos_tarjeta %}Tarjeta **** {{ p.datos_tarjeta }}{% elif p.comprobante_bancario %}Comp. {{ p.comprobante_bancario }}{% else %}—{% endif %}</td><td class="num">${{ p.importe|floatformat:"2g" }}</td></tr>{% endfor %}</tbody>
 	</table>
 	{% else %}<p>Sin pagos registrados.</p>{% endif %}
 	<table class="totales">
+		<tr><td>Alquiler</td><td class="num">${{ contrato.monto_total|floatformat:"2g" }}</td></tr>
+		{% if cargos %}<tr><td>Cargos adicionales</td><td class="num">${{ contrato.total_recargos|floatformat:"2g" }}</td></tr>{% endif %}
 		<tr><td>Total a pagar</td><td class="num">${{ contrato.total_a_pagar|floatformat:"2g" }}</td></tr>
 		<tr><td>Pagado</td><td class="num">${{ contrato.total_pagado|floatformat:"2g" }}</td></tr>
 		<tr class="total"><td>Saldo</td><td class="num">${{ contrato.saldo|floatformat:"2g" }}</td></tr>

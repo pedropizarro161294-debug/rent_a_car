@@ -97,6 +97,7 @@ def detalle(request, pk):
             "detalles": contrato.detalles.select_related("id_vehiculo__id_categoria"),
             "renglones": servicios.vehiculos_del_contrato(contrato),
             "pagos": contrato.pagos.select_related("id_empleado"),
+            "cargos": contrato.cargos.select_related("id_empleado"),
             "form_anulacion": AnulacionForm(),
         },
     )
@@ -128,7 +129,7 @@ def registrar_pago(request, pk):
     if contrato.estado == "ANULADO" or saldo <= 0:
         messages.error(request, "Este alquiler no tiene saldo pendiente.")
         return redirect("alquileres:detalle", pk=contrato.pk)
-    form = PagoForm(request.POST or None, initial={"importe": saldo})
+    form = PagoForm(request.POST or None, initial={"importe": saldo, "concepto": servicios.concepto_sugerido(contrato)})
     if request.method == "POST" and form.is_valid():
         d = form.cleaned_data
         try:
@@ -139,16 +140,21 @@ def registrar_pago(request, pk):
                 datos_tarjeta=d["datos_tarjeta"],
                 comprobante_bancario=d["comprobante_bancario"],
                 usuario=request.usuario,
+                concepto=d["concepto"],
             )
         except ValidationError as error:
             form.add_error(None, error)
         else:
             messages.success(
                 request,
-                f"Se registró el pago de ${floatformat(pago.importe, '2g')}. Saldo pendiente: ${floatformat(contrato.saldo(), '2g')}.",
+                f"Se registró el pago de ${floatformat(pago.importe, '2g')} ({pago.concepto}). Saldo pendiente: ${floatformat(contrato.saldo(), '2g')}.",
             )
             return redirect("alquileres:detalle", pk=contrato.pk)
-    return render(request, "alquileres/pago.html", {"contrato": contrato, "form": form, "saldo": saldo})
+    return render(
+        request,
+        "alquileres/pago.html",
+        {"contrato": contrato, "form": form, "saldo": saldo, "cargos": contrato.cargos.select_related("id_vehiculo")},
+    )
 
 
 @permiso_requerido("pagos.anular")
@@ -215,7 +221,8 @@ def recibir(request, pk, vehiculo_pk):
         else:
             texto = f"Se registró la devolución de {vehiculo.patente}."
             if recepcion.importe_recargo:
-                texto += f" Recargo: ${floatformat(recepcion.importe_recargo, '2g')} (queda como saldo a cobrar)."
+                detalle = ", ".join(f"{c.concepto} ${floatformat(c.importe, '2g')}" for c in recepcion.cargos.all())
+                texto += f" Cargos: {detalle} (queda como saldo a cobrar)."
             if form.cleaned_data["requiere_mantenimiento"]:
                 texto += " El vehículo quedó en mantenimiento."
             contrato.refresh_from_db()
@@ -233,6 +240,8 @@ def recibir(request, pk, vehiculo_pk):
             "form": form,
             "dias_demora": dias_demora,
             "recargo_demora": servicios.calcular_recargo_demora(detalle.tarifa_diaria, dias_demora),
+            "precio_litro": servicios.precio_litro_combustible(),
+            "niveles_js": {k: float(v) for k, v in servicios.FRACCION_COMBUSTIBLE.items()},
         },
     )
 
@@ -246,7 +255,7 @@ def comprobante(request, pk):
         {
             "contrato": contrato,
             "detalles": contrato.detalles.select_related("id_vehiculo__id_categoria"),
-            "recepciones": contrato.recepciones.filter(importe_recargo__gt=0).select_related("id_vehiculo"),
+            "cargos": contrato.cargos.select_related("id_vehiculo"),
             "pagos": contrato.pagos.filter(estado="REGISTRADO"),
             "tasa_iva": servicios.TASA_IVA,
         },

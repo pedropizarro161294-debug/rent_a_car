@@ -85,8 +85,9 @@ class VehiculoForm(forms.ModelForm):
 
     class Meta:
         model = Vehiculo
-        fields = ["patente", "marca", "modelo", "id_categoria", "estado_operativo"]
+        fields = ["patente", "marca", "modelo", "id_categoria", "capacidad_tanque", "estado_operativo"]
         labels = {
+            "capacidad_tanque": "Capacidad del tanque (litros)",
             "patente": "Patente",
             "marca": "Marca",
             "modelo": "Modelo",
@@ -94,6 +95,7 @@ class VehiculoForm(forms.ModelForm):
             "estado_operativo": "Estado operativo",
         }
         help_texts = {
+            "capacidad_tanque": "Se usa para cobrar el combustible faltante cuando el vehículo vuelve con menos nivel.",
             "estado_operativo": "\"Alquilado\" lo asigna el proceso de alquiler y \"En mantenimiento\" el de mantenimiento."
         }
 
@@ -101,6 +103,8 @@ class VehiculoForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
         self.fields["id_categoria"].queryset = CategoriaVehiculo.objects.filter(estado="ACTIVO").order_by("nombre_categoria")
         self.fields["id_categoria"].empty_label = "Elegí una categoría"
+        self.fields["capacidad_tanque"].required = False
+        self.fields["capacidad_tanque"].min_value = 1
         en_proceso = self.instance.pk and (
             self.instance.estado_operativo == "ALQUILADO"
             or self.instance.mantenimientos.filter(estado="PENDIENTE").exists()
@@ -114,6 +118,14 @@ class VehiculoForm(forms.ModelForm):
                 # Datos anteriores (ej.: "En mantenimiento" sin orden): se muestra para poder corregirlo.
                 opciones.append((self.instance.estado_operativo, self.instance.get_estado_operativo_display()))
             self.fields["estado_operativo"].choices = opciones
+
+    def clean_capacidad_tanque(self):
+        capacidad = self.cleaned_data.get("capacidad_tanque")
+        if capacidad in (None, ""):
+            return self.instance.capacidad_tanque if self.instance.pk else 50
+        if capacidad < 1:
+            raise forms.ValidationError("La capacidad del tanque debe ser de al menos 1 litro.")
+        return capacidad
 
     def clean_patente(self):
         patente = self.cleaned_data["patente"].upper().replace(" ", "")
@@ -207,6 +219,13 @@ class ConsultaAlquilerForm(forms.Form):
 
 # ---------------------------------------------------------------- Pagos, entrega y recepción
 class PagoForm(forms.Form):
+    concepto = forms.CharField(
+        label="Concepto del pago",
+        required=False,
+        max_length=255,
+        help_text="Qué se paga. Se completa solo con lo pendiente (alquiler, combustible, mantenimiento...).",
+        widget=forms.TextInput(attrs={"size": 60}),
+    )
     importe = forms.DecimalField(label="Importe ($)", min_value=Decimal("0.01"), max_digits=12, decimal_places=2)
     medio_pago = forms.ChoiceField(label="Medio de pago", choices=Pago.MEDIO_PAGO)
     datos_tarjeta = forms.CharField(
@@ -262,7 +281,13 @@ class RecepcionForm(forms.Form):
         max_digits=12,
         decimal_places=2,
         initial=0,
-        help_text="Combustible faltante, daños, limpieza. La demora se calcula sola.",
+        help_text="Daños, limpieza, etc. La demora y el combustible faltante se calculan solos.",
+    )
+    concepto_otros_cargos = forms.CharField(
+        label="Concepto de los otros cargos",
+        required=False,
+        max_length=200,
+        help_text="Obligatorio si hay otros cargos. Ej.: Limpieza de tapizado.",
     )
     requiere_mantenimiento = forms.BooleanField(
         label="Enviar a mantenimiento (correctivo)",
@@ -274,4 +299,29 @@ class RecepcionForm(forms.Form):
         datos = super().clean()
         if datos.get("requiere_mantenimiento") and not (datos.get("informe_devolucion") or "").strip():
             self.add_error("informe_devolucion", "Describí la falla para enviar el vehículo a mantenimiento.")
+        if datos.get("otros_cargos") and len((datos.get("concepto_otros_cargos") or "").strip()) < 3:
+            self.add_error("concepto_otros_cargos", "Indicá por qué se cobran los otros cargos.")
         return datos
+
+
+# ---------------------------------------------------------------- Paneles de cargos (combustible / mantenimiento)
+class FiltroCargosForm(forms.Form):
+    fecha_desde = forms.DateField(label="Desde", required=False, widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"))
+    fecha_hasta = forms.DateField(label="Hasta", required=False, widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"))
+    vehiculo = forms.ModelChoiceField(label="Vehículo", required=False, queryset=Vehiculo.objects.none(), empty_label="Todos")
+    cliente = forms.CharField(label="Cliente (apellido o DNI)", required=False, max_length=50)
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["vehiculo"].queryset = Vehiculo.objects.order_by("patente")
+
+    def clean(self):
+        datos = super().clean()
+        desde, hasta = datos.get("fecha_desde"), datos.get("fecha_hasta")
+        if desde and hasta and hasta < desde:
+            self.add_error("fecha_hasta", "La fecha \"hasta\" no puede ser anterior a \"desde\".")
+        return datos
+
+
+class PrecioLitroForm(forms.Form):
+    precio = forms.DecimalField(label="Precio por litro ($)", min_value=Decimal("0.01"), max_digits=10, decimal_places=2)

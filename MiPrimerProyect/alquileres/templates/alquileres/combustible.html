@@ -1,0 +1,80 @@
+{% extends "empleados/base_empleados.html" %}
+{% block title %}Combustible{% endblock %}
+{% block content %}
+<section class="page-heading">
+	<div>
+		<p class="eyebrow">Alquileres / Combustible</p>
+		<h1>Combustible</h1>
+		<p class="muted">Cargos por combustible faltante en las devoluciones. Si el vehículo vuelve con menos nivel del que salió, se cobran los litros faltantes al precio de la empresa (no el del surtidor).</p>
+	</div>
+</section>
+
+<section class="form-panel wide">
+	<div class="ficha">
+		<div><span>Precio por litro</span><strong>${{ precio|floatformat:"2g" }}</strong>Precio de la empresa, IVA incluido</div>
+		<div><span>Cargos</span><strong>{{ totales.cargos }}</strong>{% if filtrado %}Con los filtros elegidos{% else %}Todas las devoluciones{% endif %}</div>
+		<div><span>Litros faltantes</span><strong>{{ totales.litros|default:0|floatformat:"-2g" }} L</strong></div>
+		<div><span>Total cobrado por combustible</span><strong>${{ totales.importe|default:0|floatformat:"2g" }}</strong></div>
+	</div>
+	<p class="section-title"><b>Cómo se calcula:</b> litros faltantes = capacidad del tanque × (nivel con que salió − nivel con que volvió). Lleno = 1, 3/4, 1/2, 1/4 y reserva = 1/8. Ejemplo con un tanque de 50 L que sale lleno:</p>
+	<div class="table-wrap">
+		<table>
+			<thead><tr><th>Vuelve con</th><th class="num">Litros faltantes</th><th class="num">Cargo</th></tr></thead>
+			<tbody>{% for nivel, litros, importe in ejemplos %}<tr><td>{{ nivel }}</td><td class="num">{{ litros|floatformat:"-2g" }} L</td><td class="num">${{ importe|floatformat:"2g" }}</td></tr>{% endfor %}</tbody>
+		</table>
+	</div>
+	{% if puede_configurar %}
+	<form class="toolbar" method="post" action="{% url 'alquileres:combustible_precio' %}" novalidate>
+		{% csrf_token %}
+		<div class="field narrow">{{ form_precio.precio.label_tag }}{{ form_precio.precio }}</div>
+		<button class="button" type="submit">Cambiar precio</button>
+		<span class="muted">Se aplica a las próximas devoluciones. La capacidad del tanque de cada vehículo se carga en Vehículos.</span>
+	</form>
+	{% endif %}
+</section>
+
+<form class="toolbar" method="get" novalidate>
+	<div class="field narrow">{{ form.fecha_desde.label_tag }}{{ form.fecha_desde }}{{ form.fecha_desde.errors }}</div>
+	<div class="field narrow">{{ form.fecha_hasta.label_tag }}{{ form.fecha_hasta }}{{ form.fecha_hasta.errors }}</div>
+	<div class="field">{{ form.vehiculo.label_tag }}{{ form.vehiculo }}</div>
+	<div class="field">{{ form.cliente.label_tag }}{{ form.cliente }}</div>
+	<button class="button" type="submit">Filtrar</button>
+	{% if filtrado %}<a class="button secondary" href="{% url 'alquileres:combustible' %}">Limpiar</a>{% endif %}
+</form>
+
+{% if cargos %}
+<h2 class="section-title">Cargos por combustible</h2>
+<section class="table-wrap">
+	<table>
+		<thead><tr><th>Fecha</th><th>Contrato</th><th>Cliente</th><th>Vehículo</th><th>Salió</th><th>Volvió</th><th class="num">Litros</th><th class="num">Precio/L</th><th class="num">Importe</th><th>Registró</th></tr></thead>
+		<tbody>
+		{% for c in cargos %}
+		<tr>
+			<td>{{ c.fecha_cargo|date:"d/m/Y H:i" }}</td>
+			<td><a href="{% url 'alquileres:detalle' c.id_contrato_id %}">{{ c.id_contrato.numero_contrato }}</a></td>
+			<td>{{ c.id_contrato.id_cliente.apellido }}, {{ c.id_contrato.id_cliente.nombre }}</td>
+			<td><span class="person">{{ c.id_vehiculo.patente }}</span> {{ c.id_vehiculo.marca }} {{ c.id_vehiculo.modelo }}</td>
+			<td>{% with e=c.id_contrato.entregas.all %}{% for x in e %}{% if x.id_vehiculo_id == c.id_vehiculo_id %}{{ x.get_nivel_combustible_display }}{% endif %}{% endfor %}{% endwith %}</td>
+			<td>{{ c.id_recepcion.get_nivel_combustible_display|default:"—" }}</td>
+			<td class="num">{{ c.cantidad|floatformat:"-2g" }} L</td>
+			<td class="num">${{ c.precio_unitario|floatformat:"2g" }}</td>
+			<td class="num">${{ c.importe|floatformat:"2g" }}</td>
+			<td>{{ c.id_empleado.nombre_usuario }}</td>
+		</tr>
+		{% endfor %}
+		<tr><td colspan="6"><b>Total</b></td><td class="num"><b>{{ totales.litros|default:0|floatformat:"-2g" }} L</b></td><td></td><td class="num"><b>${{ totales.importe|default:0|floatformat:"2g" }}</b></td><td></td></tr>
+		</tbody>
+	</table>
+</section>
+
+<h2 class="section-title">Vehículos con más combustible faltante</h2>
+<section class="table-wrap">
+	<table>
+		<thead><tr><th>Patente</th><th>Vehículo</th><th class="num">Cargos</th><th class="num">Litros</th><th class="num">Importe</th></tr></thead>
+		<tbody>{% for v in por_vehiculo %}<tr><td><span class="person">{{ v.id_vehiculo__patente }}</span></td><td>{{ v.id_vehiculo__marca }} {{ v.id_vehiculo__modelo }}</td><td class="num">{{ v.cargos }}</td><td class="num">{{ v.litros|floatformat:"-2g" }} L</td><td class="num">${{ v.importe|floatformat:"2g" }}</td></tr>{% endfor %}</tbody>
+	</table>
+</section>
+{% else %}
+<p class="muted section-title">{% if filtrado %}No hay cargos por combustible con esos filtros.{% else %}Todavía no hubo devoluciones con combustible faltante.{% endif %}</p>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,53 @@
+{% extends "empleados/base_empleados.html" %}
+{% block title %}Pagos de mantenimiento{% endblock %}
+{% block content %}
+<section class="page-heading">
+	<div>
+		<p class="eyebrow">Flota / Mantenimiento / Pagos</p>
+		<h1>Pagos de mantenimiento</h1>
+		<p class="muted">Cada trabajo finalizado con su costo y el motivo del pago (por ejemplo, "Pago por luz de giro quemada"). Si la falla vino de una devolución y se le cobró al cliente, figura en su alquiler.</p>
+	</div>
+</section>
+{% include "mantenimiento/_menu.html" %}
+<form class="toolbar" method="get" novalidate>
+	<div class="field narrow">{{ form.fecha_desde.label_tag }}{{ form.fecha_desde }}</div>
+	<div class="field narrow">{{ form.fecha_hasta.label_tag }}{{ form.fecha_hasta }}</div>
+	<div class="field">{{ form.vehiculo.label_tag }}{{ form.vehiculo }}</div>
+	<div class="field narrow">{{ form.tipo.label_tag }}{{ form.tipo }}</div>
+	<div class="field">{{ form.cobrado.label_tag }}{{ form.cobrado }}</div>
+	<div class="field">{{ form.motivo.label_tag }}{{ form.motivo }}</div>
+	<button class="button" type="submit">Filtrar</button>
+	{% if filtrado %}<a class="button secondary" href="{% url 'mantenimiento:pagos' %}">Limpiar</a>{% endif %}
+</form>
+<section class="form-panel wide">
+	<div class="ficha">
+		<div><span>Pagos</span><strong>{{ pagos|length }}</strong>Mantenimientos finalizados con costo</div>
+		<div><span>Costo total</span><strong>${{ total|floatformat:"2g" }}</strong></div>
+		<div><span>Cobrado a clientes</span><strong>${{ cobrado|floatformat:"2g" }}</strong>Sumado al saldo de su alquiler</div>
+		<div><span>Pagado por la empresa</span><strong>${{ empresa|floatformat:"2g" }}</strong></div>
+	</div>
+</section>
+{% if pagos %}
+<section class="table-wrap">
+	<table>
+		<thead><tr><th>Fecha</th><th>Orden</th><th>Vehículo</th><th>Tipo</th><th>Motivo del pago</th><th>Trabajo realizado</th><th class="num">Costo</th><th>Quién pagó</th><th>Registró</th></tr></thead>
+		<tbody>
+		{% for m in pagos %}
+		<tr>
+			<td>{{ m.fecha_finalizacion|date:"d/m/Y" }}</td>
+			<td><a href="{% url 'mantenimiento:detalle' m.pk %}">{{ m.pk }}</a></td>
+			<td><a href="{% url 'mantenimiento:historial' m.id_vehiculo.pk %}">{{ m.id_vehiculo.patente }}</a> · {{ m.id_vehiculo.marca }} {{ m.id_vehiculo.modelo }}</td>
+			<td>{{ m.get_tipo_mantenimiento_display }}</td>
+			<td><b>{{ m.concepto_pago|default:"—" }}</b></td>
+			<td>{{ m.descripcion }}</td>
+			<td class="num">${{ m.costo|floatformat:"2g" }}</td>
+			<td>{% for c in m.cargos.all %}Cliente {{ c.id_contrato.id_cliente.apellido }} (<a href="{% url 'alquileres:detalle' c.id_contrato_id %}">{{ c.id_contrato.numero_contrato }}</a>){% empty %}Empresa{% endfor %}</td>
+			<td>{{ m.id_empleado.nombre_usuario }}</td>
+		</tr>
+		{% endfor %}
+		<tr><td colspan="6"><b>Total</b></td><td class="num"><b>${{ total|floatformat:"2g" }}</b></td><td colspan="2"></td></tr>
+		</tbody>
+	</table>
+</section>
+{% else %}<p class="muted section-title">{% if filtrado %}No hay pagos de mantenimiento con esos filtros.{% else %}Todavía no hay mantenimientos finalizados con costo.{% endif %}</p>{% endif %}
+{% endblock %}

@@ -9,6 +9,7 @@
 	</div>
 	<a class="button" href="{% url 'mantenimiento:registrar' %}"><span aria-hidden="true">＋</span> Nuevo mantenimiento</a>
 </section>
+{% include "mantenimiento/_menu.html" %}
 <form class="toolbar" method="get" novalidate>
 	<div class="field narrow">{{ form.estado.label_tag }}{{ form.estado }}</div>
 	<div class="field narrow">{{ form.tipo.label_tag }}{{ form.tipo }}</div>
@@ -20,7 +21,7 @@
 <section class="table-wrap">
 	<div class="table-count">{{ mantenimientos|length }} mantenimiento{{ mantenimientos|length|pluralize:"s" }} · {{ pendientes }} pendiente{{ pendientes|pluralize:"s" }} · Costo de los finalizados: ${{ costo_total|floatformat:"2g" }}</div>
 	<table>
-		<thead><tr><th>N.º</th><th>Fecha</th><th>Vehículo</th><th>Tipo</th><th>Origen</th><th class="num">Costo</th><th>Registró</th><th>Estado</th><th><span class="sr-only">Acciones</span></th></tr></thead>
+		<thead><tr><th>N.º</th><th>Fecha</th><th>Vehículo</th><th>Tipo</th><th>Origen</th><th class="num">Costo</th><th>Motivo del pago</th><th>Registró</th><th>Estado</th><th><span class="sr-only">Acciones</span></th></tr></thead>
 		<tbody>
 		{% for m in mantenimientos %}
 		<tr>
@@ -30,6 +31,7 @@
 			<td>{{ m.get_tipo_mantenimiento_display }}</td>
 			<td>{% if m.id_recepcion %}Devolución {{ m.id_recepcion.id_contrato.numero_contrato }}{% else %}Orden manual{% endif %}</td>
 			<td class="num">{% if m.estado == "FINALIZADO" %}${{ m.costo|floatformat:"2g" }}{% else %}—{% endif %}</td>
+			<td>{{ m.concepto_pago|default:"—" }}</td>
 			<td>{{ m.id_empleado.nombre_usuario }}</td>
 			<td><span class="badge {% if m.estado == 'FINALIZADO' %}finalizado{% else %}alquilado{% endif %}">{{ m.get_estado_display }}</span></td>
 			<td><a class="button secondary" href="{% url 'mantenimiento:detalle' m.pk %}">{% if m.estado == "PENDIENTE" %}Finalizar{% else %}Ver{% endif %}</a></td>
