@@ -3,6 +3,7 @@ from datetime import timedelta
 from decimal import Decimal
 from unittest import mock
 
+from django.core.exceptions import ValidationError
 from django.urls import reverse
 
 from mantenimiento import servicios as mant
@@ -341,3 +342,53 @@ class PagoDespuesDeLaDevolucionTests(CircuitoBase):
         self.assertContains(r, "cargos posteriores a la devolución")
         self.assertContains(r, "Cargos a cobrar por la devolución")
         self.assertContains(r, "Total cargos adicionales: <b>$50.000,00</b>")
+
+
+class CargosSinPagosEnPartesTests(CircuitoBase):
+    """Los cargos posteriores a la devolución se cobran completos: no se aceptan pagos en partes."""
+
+    def setUp(self):
+        super().setUp()
+        self.pagar()
+        self.entregar(self.v1)
+        self.entregar(self.v2)
+        self.recibir(self.v1, otros_cargos=Decimal("50000"), concepto_otros_cargos="Limpieza")
+        self.recibir(self.v2)
+
+    def test_rechaza_un_pago_parcial_de_los_cargos(self):
+        with self.assertRaisesMessage(ValidationError, "en un solo pago"):
+            self.pagar(Decimal("20000"))
+        self.assertEqual(self.contrato.saldo(), Decimal("50000.00"))
+        self.pagar()
+        self.assertEqual(self.contrato.saldo(), 0)
+
+    def test_pantalla_importe_fijo(self):
+        ingresar(self.client, self.empleado.nombre_usuario)
+        url = reverse("alquileres:registrar_pago", args=[self.contrato.pk])
+        r = self.client.get(url)
+        self.assertContains(r, "no se aceptan pagos en partes")
+        self.assertNotContains(r, "Se puede pagar en partes")
+        self.assertIn("readonly", str(r.context["form"]["importe"]))
+        r = self.client.post(url, {"importe": "20000", "medio_pago": "EFECTIVO"})
+        self.assertContains(r, "en un solo pago")
+        self.assertEqual(self.contrato.saldo(), Decimal("50000.00"))
+
+    def test_antes_de_la_entrega_se_sigue_aceptando_la_sena(self):
+        otro = servicios.registrar_alquiler(
+            cliente=self.cliente, vehiculos=[self.v1], fecha_inicio=self.hoy + timedelta(days=10),
+            fecha_fin=self.hoy + timedelta(days=11), porcentaje_descuento=Decimal("0"), condiciones="", usuario=self.empleado,
+        )
+        servicios.registrar_pago(otro, importe=Decimal("1000"), medio_pago="EFECTIVO", datos_tarjeta="",
+                                 comprobante_bancario="", usuario=self.empleado)
+        self.assertEqual(otro.saldo(), otro.monto_total - 1000)
+
+
+class CombustibleFueraDelMenuTests(CircuitoBase):
+    """La solapa Combustible ya no está en el menú; el precio por litro se sigue cambiando en Configurar reglas."""
+
+    def test_menu_sin_combustible_y_precio_en_configuracion(self):
+        ingresar(self.client, self.admin.nombre_usuario)
+        r = self.client.get(reverse("alquileres:consulta"))
+        self.assertNotContains(r, f'href="{reverse("alquileres:combustible")}"')
+        r = self.client.get(reverse("notificaciones:configuracion"))
+        self.assertContains(r, "combustible.precio_litro")

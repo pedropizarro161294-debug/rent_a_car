@@ -213,6 +213,12 @@ def registrar_pago(contrato, *, importe, medio_pago, datos_tarjeta, comprobante_
             raise ValidationError("El importe debe ser mayor que cero.")
         if importe > saldo:
             raise ValidationError(f"El importe supera el saldo pendiente (${pesos(saldo)}).")
+        if contrato.estado != "CONFIRMADO" and importe != saldo:
+            # Cargos posteriores a la entrega/devolución (demora, combustible, mantenimiento, otros):
+            # no se aceptan pagos en partes, se cobran completos en un solo pago.
+            raise ValidationError(
+                f"Los cargos posteriores a la devolución se pagan completos, en un solo pago: el importe debe ser ${pesos(saldo)}."
+            )
         if medio_pago == "TARJETA" and not (datos_tarjeta and len(datos_tarjeta) == 4 and datos_tarjeta.isdigit()):
             raise ValidationError("Para pagos con tarjeta indicá los últimos 4 dígitos.")
         if medio_pago == "TRANSFERENCIA" and not (comprobante_bancario or "").strip():

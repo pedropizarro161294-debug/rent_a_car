@@ -1384,3 +1384,24 @@ tr.fila-saldo td:first-child { box-shadow: inset 4px 0 0 #c9553f; }
 .auditoria-cambios .valor-anterior { color: var(--coral); }
 .auditoria-cambios .valor-actual { color: var(--green); }
 .tabla-mantenimiento td.trabajo { max-width: 360px; }
+
+/* Campo con autocompletar (js/autocompletar.js) */
+.autocompletar { position: relative; }
+.autocompletar input { width: 100%; }
+.autocompletar-lista {
+    position: absolute; z-index: 20; left: 0; right: 0; top: calc(100% + 4px);
+    margin: 0; padding: 4px 0; list-style: none; max-height: 280px; overflow-y: auto;
+    background: #fff; border: 1px solid #d5ddd8; border-radius: 8px; box-shadow: 0 10px 24px rgba(20, 40, 30, .12);
+}
+.autocompletar-lista li { padding: 8px 12px; cursor: pointer; }
+.autocompletar-lista li.activa, .autocompletar-lista li[role="option"]:hover { background: #e8f4ed; color: #1d4d35; }
+.autocompletar-lista li.vacio { color: var(--muted); cursor: default; font-size: 13px; }
+select[data-autocompletar][hidden], .autocompletar-lista[hidden] { display: none !important; }
+
+/* Nuevo alquiler: buscador de vehículos */
+.vehiculos-filtros { margin-bottom: 8px; align-items: end; }
+.vehiculos-filtros .solo-elegidos { display: flex; align-items: center; gap: 6px; font-weight: 600; padding-bottom: 10px; }
+.vehiculos-filtros .solo-elegidos input { width: auto; }
+.vehiculos-estado { margin: 0 0 8px; color: var(--muted); font-size: 13px; }
+.vehiculos-lista { max-height: 440px; overflow-y: auto; padding-right: 4px; }
+.vehiculos-lista li[hidden], .vehiculos-filtros[hidden] { display: none !important; }

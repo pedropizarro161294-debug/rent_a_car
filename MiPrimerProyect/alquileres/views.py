@@ -44,6 +44,7 @@ def registrar(request):
             "form": form,
             "tarifas": tarifas,
             "vehiculos_disponibles": form.fields["vehiculos"].queryset,
+            "categorias_disponibles": sorted({v.id_categoria.nombre_categoria for v in form.fields["vehiculos"].queryset}),
             "tasa_iva": servicios.TASA_IVA,
         },
     )
@@ -142,6 +143,10 @@ def registrar_pago(request, pk):
         messages.error(request, "Este alquiler no tiene saldo pendiente.")
         return redirect("alquileres:detalle", pk=contrato.pk)
     form = PagoForm(request.POST or None, initial={"importe": saldo, "concepto": servicios.concepto_sugerido(contrato)})
+    if contrato.estado != "CONFIRMADO":
+        # Cargos de la devolución: se cobra el saldo completo, sin pagos en partes.
+        form.fields["importe"].widget.attrs["readonly"] = True
+        form.fields["importe"].help_text = "Se cobra el saldo completo: no se aceptan pagos en partes."
     if request.method == "POST" and form.is_valid():
         d = form.cleaned_data
         try:
