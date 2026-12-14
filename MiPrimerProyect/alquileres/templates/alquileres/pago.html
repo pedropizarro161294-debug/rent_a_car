@@ -12,7 +12,7 @@
 	{% if contrato.estado == "CONFIRMADO" %}
 	<p class="notice">El alquiler se paga por adelantado: los vehículos se entregan cuando el saldo queda en cero. Se puede pagar en partes (seña y saldo).</p>
 	{% else %}
-	<p class="notice cobro">{% if contrato.estado == "FINALIZADO" %}El cliente ya devolvió {% if contrato.detalles.count > 1 %}los vehículos{% else %}el vehículo{% endif %}{% else %}El cliente ya devolvió parte de los vehículos{% endif %} y el alquiler ya está pagado. Este pago cobra los <b>cargos posteriores a la devolución</b> (demora, combustible, mantenimiento y otros). Se puede pagar en partes; mientras quede saldo, el alquiler figura como <b>con saldo a cobrar</b>.</p>
+	<p class="notice cobro">{% if contrato.estado == "FINALIZADO" %}El cliente ya devolvió {% if contrato.detalles.count > 1 %}los vehículos{% else %}el vehículo{% endif %}{% else %}El cliente ya devolvió parte de los vehículos{% endif %} y el alquiler ya está pagado. Este pago cobra los <b>cargos posteriores a la devolución</b> (demora, combustible, mantenimiento y otros). Se cobran <b>completos, en un solo pago</b>: no se aceptan pagos en partes.</p>
 	{% endif %}
 	{% if cargos %}
 	<p class="section-title"><b>{% if contrato.estado == "CONFIRMADO" %}Cargos adicionales del alquiler:{% else %}Cargos a cobrar por la devolución:{% endif %}</b></p>

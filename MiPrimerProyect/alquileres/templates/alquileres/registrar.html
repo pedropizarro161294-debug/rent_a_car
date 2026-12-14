@@ -1,4 +1,5 @@
 {% extends "empleados/base_empleados.html" %}
+{% load static %}
 {% block title %}Nuevo alquiler{% endblock %}
 {% block content %}
 <section class="page-heading">
@@ -23,11 +24,18 @@
 			<h2 class="section-title">Vehículos disponibles</h2>
 			{{ form.vehiculos.errors }}
 			{% if vehiculos_disponibles %}
+			<div class="toolbar vehiculos-filtros" id="vehiculos-filtros" hidden>
+				<div class="field"><label for="buscar-vehiculo">Buscar</label><input type="search" id="buscar-vehiculo" placeholder="Patente, marca o modelo" autocomplete="off"></div>
+				<div class="field narrow"><label for="filtro-categoria">Categoría</label><select id="filtro-categoria"><option value="">Todas</option>{% for c in categorias_disponibles %}<option value="{{ c }}">{{ c }}</option>{% endfor %}</select></div>
+				<label class="solo-elegidos"><input type="checkbox" id="solo-elegidos"> Solo seleccionados</label>
+			</div>
+			<p class="vehiculos-estado" id="vehiculos-estado" aria-live="polite"></p>
 			<ul class="vehiculos-lista">
 				{% for cb in form.vehiculos %}
-				<li><label>{{ cb.tag }}<span>{{ cb.choice_label }}</span><span class="tarifa" data-vehiculo="{{ cb.data.value }}"></span></label></li>
+				<li data-categoria="{{ cb.data.value.instance.id_categoria.nombre_categoria }}"><label>{{ cb.tag }}<span>{{ cb.choice_label }}</span><span class="tarifa" data-vehiculo="{{ cb.data.value }}"></span></label></li>
 				{% endfor %}
 			</ul>
+			<p class="muted" id="vehiculos-sin-resultados" hidden>Ningún vehículo coincide con la búsqueda.</p>
 			{% else %}
 			<p class="notice">No hay vehículos disponibles en este momento.</p>
 			{% endif %}
@@ -48,6 +56,7 @@
 	</div>
 </form>
 {{ tarifas|json_script:"tarifas" }}
+<script src="{% static 'js/autocompletar.js' %}"></script>
 <script>
 (function () {
 	const tarifas = JSON.parse(document.getElementById("tarifas").textContent);
@@ -77,6 +86,43 @@
 		document.getElementById("r-desc").textContent = "-" + fmt(descuento);
 		document.getElementById("r-iva").textContent = fmt(impIva);
 		document.getElementById("r-total").textContent = fmt(subtotal - descuento + impIva);
+	}
+	// Buscador de vehículos: por patente, marca, modelo o categoría. Los seleccionados quedan arriba y siempre visibles.
+	const lista = document.querySelector(".vehiculos-lista");
+	if (lista) {
+		const normalizar = (t) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+		const items = [...lista.children];
+		const buscar = document.getElementById("buscar-vehiculo");
+		const categoria = document.getElementById("filtro-categoria");
+		const soloElegidos = document.getElementById("solo-elegidos");
+		const estado = document.getElementById("vehiculos-estado");
+		const sinResultados = document.getElementById("vehiculos-sin-resultados");
+		document.getElementById("vehiculos-filtros").hidden = false;
+		function filtrar() {
+			const palabras = normalizar(buscar.value).split(/\s+/).filter(Boolean);
+			let visibles = 0;
+			const elegidos = [];
+			items.forEach((li) => {
+				const marcado = li.querySelector("input").checked;
+				const texto = normalizar(li.textContent);
+				const coincide = (!categoria.value || li.dataset.categoria === categoria.value)
+					&& palabras.every((p) => texto.includes(p)) && (!soloElegidos.checked || marcado);
+				li.hidden = !(coincide || marcado);
+				if (!li.hidden) visibles++;
+				if (marcado) elegidos.push(li.querySelector("span").textContent.split(" - ")[0]);
+			});
+			// Seleccionados primero, el resto en su orden original.
+			items.slice().sort((a, b) => b.querySelector("input").checked - a.querySelector("input").checked || items.indexOf(a) - items.indexOf(b))
+				.forEach((li) => lista.append(li));
+			sinResultados.hidden = visibles > 0;
+			estado.textContent = `Mostrando ${visibles} de ${items.length} vehículos` + (elegidos.length ? ` · Seleccionados: ${elegidos.join(", ")}` : "");
+		}
+		buscar.addEventListener("input", filtrar);
+		buscar.addEventListener("keydown", (e) => { if (e.key === "Enter") e.preventDefault(); });
+		categoria.addEventListener("change", filtrar);
+		soloElegidos.addEventListener("change", filtrar);
+		lista.addEventListener("change", filtrar);
+		filtrar();
 	}
 	document.querySelector("form").addEventListener("input", calcular);
 	document.querySelector("form").addEventListener("change", calcular);
