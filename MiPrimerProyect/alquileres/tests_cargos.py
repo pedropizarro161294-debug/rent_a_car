@@ -379,3 +379,14 @@ class CargosSinPagosEnPartesTests(CircuitoBase):
         servicios.registrar_pago(otro, importe=Decimal("1000"), medio_pago="EFECTIVO", datos_tarjeta="",
                                  comprobante_bancario="", usuario=self.empleado)
         self.assertEqual(otro.saldo(), otro.monto_total - 1000)
+
+
+class CombustibleFueraDelMenuTests(CircuitoBase):
+    """La solapa Combustible ya no está en el menú; el precio por litro se sigue cambiando en Configurar reglas."""
+
+    def test_menu_sin_combustible_y_precio_en_configuracion(self):
+        ingresar(self.client, self.admin.nombre_usuario)
+        r = self.client.get(reverse("alquileres:consulta"))
+        self.assertNotContains(r, f'href="{reverse("alquileres:combustible")}"')
+        r = self.client.get(reverse("notificaciones:configuracion"))
+        self.assertContains(r, "combustible.precio_litro")
