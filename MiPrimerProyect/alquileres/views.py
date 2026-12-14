@@ -44,6 +44,7 @@ def registrar(request):
             "form": form,
             "tarifas": tarifas,
             "vehiculos_disponibles": form.fields["vehiculos"].queryset,
+            "categorias_disponibles": sorted({v.id_categoria.nombre_categoria for v in form.fields["vehiculos"].queryset}),
             "tasa_iva": servicios.TASA_IVA,
         },
     )

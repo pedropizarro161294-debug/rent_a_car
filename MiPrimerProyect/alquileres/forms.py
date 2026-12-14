@@ -145,6 +145,8 @@ class AlquilerForm(forms.Form):
         label="Cliente",
         queryset=Cliente.objects.none(),
         empty_label="Elegí un cliente",
+        # Se muestra como campo con autocompletar (static/js/autocompletar.js).
+        widget=forms.Select(attrs={"data-autocompletar": "Escribí apellido, nombre o DNI"}),
     )
     fecha_inicio = forms.DateField(label="Fecha de retiro", widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"))
     fecha_fin = forms.DateField(label="Fecha de devolución", widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"))

@@ -203,3 +203,16 @@ class ReservasClienteTests(BaseAlquiler):
         self.assertContains(respuesta, "Pérez, Carlos")
         filtrado = self.client.get(reverse("alquileres:cliente_reservas", args=[otro.pk]), {"estado": "ANULADO"})
         self.assertEqual(len(filtrado.context["contratos"]), 0)
+
+
+class BuscadoresNuevoAlquilerTests(BaseAlquiler):
+    """Nuevo alquiler: cliente con autocompletar y buscador de vehículos por patente, marca, modelo o categoría."""
+
+    def test_pantalla_trae_autocompletar_y_buscador(self):
+        ingresar(self.client, self.empleado.nombre_usuario)
+        r = self.client.get(reverse("alquileres:registrar"))
+        self.assertContains(r, 'data-autocompletar="Escribí apellido, nombre o DNI"')
+        self.assertContains(r, "js/autocompletar.js")
+        self.assertContains(r, 'id="buscar-vehiculo"')
+        self.assertContains(r, f'data-categoria="{self.v1.id_categoria.nombre_categoria}"')
+        self.assertIn(self.v1.id_categoria.nombre_categoria, r.context["categorias_disponibles"])
