@@ -13,82 +13,76 @@ from . import consolidados
 from .forms import CargosAdicionalesForm, DeudoresForm, PeriodoForm, RankingClientesForm, RentabilidadForm
 
 
+def _barras(items):
+    """[(texto, valor, detalle)] -> filas para dibujar barras horizontales (ancho en % del mayor)."""
+    mayor = max((valor or 0 for _, valor, _ in items), default=0) or 1
+    return [
+        {"texto": texto, "valor": valor or 0, "detalle": detalle, "ancho": round(100 * (valor or 0) / mayor)}
+        for texto, valor, detalle in items
+    ]
+
+
 @permiso_requerido("reportes.consultar")
 def tablero(request):
+    """Resumen visual del período: 4 números grandes, barras y los primeros 5 de cada lista."""
     form = PeriodoForm(request.GET or None)
     desde, hasta = form.periodo()
 
     contratos = ContratoAlquiler.objects.filter(**entre_fechas("fecha_contrato", desde, hasta))
     validos = contratos.exclude(estado="ANULADO")
     alquileres = validos.aggregate(cantidad=Count("pk"), total=Sum("monto_total"))
-    # Cargos adicionales del período (demora, combustible, mantenimiento cobrado, otros), con su concepto.
-    cargos = (
-        CargoContrato.objects.filter(**entre_fechas("fecha_cargo", desde, hasta))
-        .exclude(id_contrato__estado="ANULADO")
-        .select_related("id_contrato__id_cliente", "id_vehiculo")
-        .order_by("fecha_cargo", "id_cargo")
-    )
+    # Cargos adicionales del período (demora, combustible, mantenimiento cobrado, otros).
+    cargos = CargoContrato.objects.filter(**entre_fechas("fecha_cargo", desde, hasta)).exclude(id_contrato__estado="ANULADO")
     recargos = cargos.aggregate(total=Sum("importe"))["total"] or 0
     nombres_cargo = dict(CargoContrato.TIPO_CARGO)
-    cargos_por_tipo = [
-        {"tipo": nombres_cargo[f["tipo_cargo"]], **f}
+    cargos_por_tipo = _barras([
+        (nombres_cargo[f["tipo_cargo"]], f["total"], f"{f['cantidad']} cargo{'s' if f['cantidad'] != 1 else ''}")
         for f in cargos.values("tipo_cargo").annotate(cantidad=Count("pk"), total=Sum("importe")).order_by("-total")
-    ]
-    por_estado = [
-        (texto, contratos.filter(estado=valor).count()) for valor, texto in ContratoAlquiler.ESTADO_CONTRATO
-    ]
+    ])
+    por_estado = _barras([
+        (texto, contratos.filter(estado=valor).count(), "") for valor, texto in ContratoAlquiler.ESTADO_CONTRATO
+    ])
 
     pagos = Pago.objects.filter(estado="REGISTRADO", **entre_fechas("fecha_pago", desde, hasta))
-    cobros = pagos.values("medio_pago").annotate(cantidad=Count("pk"), total=Sum("importe")).order_by("-total")
     medios = dict(Pago.MEDIO_PAGO)
-    cobros = [{"medio": medios.get(c["medio_pago"], c["medio_pago"]), **c} for c in cobros]
+    cobros = _barras([
+        (medios.get(c["medio_pago"], c["medio_pago"]), c["total"], f"{c['cantidad']} pago{'s' if c['cantidad'] != 1 else ''}")
+        for c in pagos.values("medio_pago").annotate(cantidad=Count("pk"), total=Sum("importe")).order_by("-total")
+    ])
     total_cobrado = pagos.aggregate(total=Sum("importe"))["total"] or 0
 
     vehiculos = (
         DetalleContrato.objects.filter(id_contrato__in=validos)
         .values("id_vehiculo", "id_vehiculo__patente", "id_vehiculo__marca", "id_vehiculo__modelo")
         .annotate(alquileres=Count("id_contrato"), dias=Sum("cantidad_dias"), ingresos=Sum("subtotal"))
-        .order_by("-alquileres", "-ingresos")[:10]
+        .order_by("-alquileres", "-ingresos")[:5]
     )
     clientes = (
         validos.values("id_cliente", "id_cliente__apellido", "id_cliente__nombre")
         .annotate(alquileres=Count("pk"), total=Sum("monto_total"))
-        .order_by("-total")[:10]
+        .order_by("-total")[:5]
     )
 
-    # Saldos pendientes de cualquier fecha: lo que falta cobrar hoy.
+    # Saldos pendientes de cualquier fecha: lo que falta cobrar hoy (se muestran los 5 mayores).
     con_saldo = []
     for contrato in ContratoAlquiler.objects.exclude(estado="ANULADO").select_related("id_cliente"):
         saldo = contrato.saldo()
         if saldo > 0:
             con_saldo.append((contrato, saldo))
+    con_saldo.sort(key=lambda x: x[1], reverse=True)
     total_pendiente = sum((s for _, s in con_saldo), 0)
 
-    flota = [
-        (texto, Vehiculo.objects.filter(estado="ACTIVO", estado_operativo=valor).count())
+    flota = _barras([
+        (texto, Vehiculo.objects.filter(estado="ACTIVO", estado_operativo=valor).count(), "")
         for valor, texto in Vehiculo.ESTADO_OPERATIVO
-    ]
-    total_flota = sum(c for _, c in flota)
+    ])
+    total_flota = sum(f["valor"] for f in flota)
 
-    mantenimientos = Mantenimiento.objects.filter(fecha_mantenimiento__range=(desde, hasta))
-    resumen_mant = mantenimientos.aggregate(
+    resumen_mant = Mantenimiento.objects.filter(fecha_mantenimiento__range=(desde, hasta)).aggregate(
         cantidad=Count("pk"),
-        preventivos=Count("pk", filter=Q(tipo_mantenimiento="PREVENTIVO")),
-        correctivos=Count("pk", filter=Q(tipo_mantenimiento="CORRECTIVO")),
         desde_devolucion=Count("pk", filter=Q(id_recepcion__isnull=False)),
         pendientes=Count("pk", filter=Q(estado="PENDIENTE")),
         costo=Sum("costo", filter=Q(estado="FINALIZADO")),
-    )
-    pagos_mant = (
-        mantenimientos.filter(estado="FINALIZADO", costo__gt=0)
-        .select_related("id_vehiculo")
-        .prefetch_related("cargos__id_contrato")
-        .order_by("fecha_mantenimiento", "id_mantenimiento")
-    )
-    mant_vehiculo = (
-        mantenimientos.values("id_vehiculo", "id_vehiculo__patente")
-        .annotate(cantidad=Count("pk"), costo=Sum("costo", filter=Q(estado="FINALIZADO")))
-        .order_by("-cantidad")[:10]
     )
 
     return render(
@@ -100,21 +94,19 @@ def tablero(request):
             "hasta": hasta,
             "alquileres": alquileres,
             "recargos": recargos,
-            "cargos": cargos,
             "cargos_por_tipo": cargos_por_tipo,
-            "pagos_mant": pagos_mant,
             "facturado": (alquileres["total"] or 0) + recargos,
             "por_estado": por_estado,
             "cobros": cobros,
             "total_cobrado": total_cobrado,
             "vehiculos": vehiculos,
             "clientes": clientes,
-            "con_saldo": con_saldo,
+            "con_saldo": con_saldo[:5],
+            "cantidad_con_saldo": len(con_saldo),
             "total_pendiente": total_pendiente,
             "flota": flota,
             "total_flota": total_flota,
             "resumen_mant": resumen_mant,
-            "mant_vehiculo": mant_vehiculo,
         },
     )
 

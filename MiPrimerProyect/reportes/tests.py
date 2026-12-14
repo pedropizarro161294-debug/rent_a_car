@@ -74,6 +74,21 @@ class ConsolidadosTests(BaseAlquiler):
         self.assertContains(pdf, self.empleado.nombre_usuario)
         self.assertContains(pdf, f"Período: {self.desde:%d/%m/%Y}")
 
+    def test_resumen_con_numeros_y_barras(self):
+        ingresar(self.client, self.admin.nombre_usuario)
+        r = self.client.get(reverse("reportes:tablero"), {"fecha_desde": self.desde.isoformat(), "fecha_hasta": self.hasta.isoformat()})
+        self.assertContains(r, "Falta cobrar")
+        self.assertContains(r, "$5.000")  # cargo de 5.000 impago
+        self.assertContains(r, 'class="barras"')
+        self.assertContains(r, "López, Ana")
+
+    def test_mantenimiento_muestra_quien_paga(self):
+        ingresar(self.client, self.admin.nombre_usuario)
+        r = self.client.get(reverse("mantenimiento:consulta"))
+        self.assertContains(r, "Daño al devolver")
+        self.assertContains(r, "Empresa")  # los 7.000 del rulemán no se cobraron al cliente
+        self.assertNotContains(r, "Pago por")
+
     def test_rentabilidad_restringida_al_administrador(self):
         ingresar(self.client, self.empleado.nombre_usuario)
         r = self.client.get(reverse("reportes:rentabilidad"))

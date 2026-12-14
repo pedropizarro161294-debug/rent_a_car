@@ -15,10 +15,19 @@ from .forms import (
 )
 
 
+def _trabajo(m):
+    """Qué se hizo, en pocas palabras: el motivo del pago sin el "Pago por" del principio,
+    o la descripción / la falla reportada si todavía no tiene motivo."""
+    texto = (m.concepto_pago or m.descripcion or m.reporte_falla or "").strip()
+    if texto.lower().startswith("pago por "):
+        texto = texto[len("pago por "):]
+    return texto[:1].upper() + texto[1:]
+
+
 @permiso_requerido("mantenimiento.gestionar")
 def consulta(request):
     form = ConsultaMantenimientoForm(request.GET or None)
-    lista = Mantenimiento.objects.select_related("id_vehiculo", "id_empleado", "id_recepcion__id_contrato")
+    lista = Mantenimiento.objects.select_related("id_vehiculo", "id_empleado", "id_recepcion__id_contrato").prefetch_related("cargos")
     if form.is_valid():
         d = form.cleaned_data
         if d["estado"]:
@@ -27,14 +36,23 @@ def consulta(request):
             lista = lista.filter(tipo_mantenimiento=d["tipo"])
         if d["vehiculo"]:
             lista = lista.filter(id_vehiculo=d["vehiculo"])
+    mantenimientos = list(lista)
+    for m in mantenimientos:
+        m.trabajo = _trabajo(m)
+        m.cobrado_al_cliente = bool(m.cargos.all())
+        # Vino de una devolución con daño, ya se finalizó y quedó sin costo: conviene revisarlo.
+        m.falta_costo = m.estado == "FINALIZADO" and m.id_recepcion_id is not None and not m.costo
+    finalizados = [m for m in mantenimientos if m.estado == "FINALIZADO"]
     return render(
         request,
         "mantenimiento/consulta.html",
         {
             "form": form,
-            "mantenimientos": lista,
-            "pendientes": lista.filter(estado="PENDIENTE").count(),
-            "costo_total": lista.filter(estado="FINALIZADO").aggregate(t=Sum("costo"))["t"] or 0,
+            "mantenimientos": mantenimientos,
+            "pendientes": len(mantenimientos) - len(finalizados),
+            "finalizados": len(finalizados),
+            "gastado": sum((m.costo or 0 for m in finalizados), 0),
+            "cobrado_clientes": sum((m.costo or 0 for m in finalizados if m.cobrado_al_cliente), 0),
             "filtrado": bool(request.GET),
         },
     )

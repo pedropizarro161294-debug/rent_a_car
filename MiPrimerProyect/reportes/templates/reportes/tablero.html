@@ -3,123 +3,75 @@
 {% block content %}
 <section class="page-heading">
 	<div>
-		<p class="eyebrow">Gestión / Reportes</p>
 		<h1>Reportes</h1>
-		<p class="muted">Período del {{ desde|date:"d/m/Y" }} al {{ hasta|date:"d/m/Y" }}. Los saldos pendientes y el estado de la flota son a hoy.</p>
+		<p class="muted">Del {{ desde|date:"d/m/Y" }} al {{ hasta|date:"d/m/Y" }}</p>
 	</div>
-	<button class="button secondary" type="button" onclick="window.print()">Imprimir / PDF</button>
+	<button class="button secondary" type="button" onclick="window.print()">Imprimir</button>
 </section>
 {% include "reportes/_menu.html" %}
 <form class="toolbar" method="get" novalidate>
 	<div class="field narrow">{{ form.fecha_desde.label_tag }}{{ form.fecha_desde }}{{ form.fecha_desde.errors }}</div>
 	<div class="field narrow">{{ form.fecha_hasta.label_tag }}{{ form.fecha_hasta }}{{ form.fecha_hasta.errors }}</div>
-	<button class="button" type="submit">Ver período</button>
+	<button class="button" type="submit">Ver</button>
 </form>
 
-<section class="form-panel wide">
-	<div class="ficha">
-		<div><span>Alquileres registrados</span><strong>{{ alquileres.cantidad }}</strong>No anulados</div>
-		<div><span>Facturado</span><strong>${{ facturado|floatformat:"2g" }}</strong>Alquileres ${{ alquileres.total|default:0|floatformat:"2g" }} + cargos adicionales ${{ recargos|floatformat:"2g" }}</div>
-		<div><span>Cobrado</span><strong>${{ total_cobrado|floatformat:"2g" }}</strong>Pagos registrados en el período</div>
-		<div><span>Saldo pendiente (hoy)</span><strong>${{ total_pendiente|floatformat:"2g" }}</strong>{{ con_saldo|length }} alquiler{{ con_saldo|length|pluralize:"es" }}</div>
-	</div>
+<section class="kpis">
+	<div class="kpi"><span>Alquileres</span><strong>{{ alquileres.cantidad }}</strong></div>
+	<div class="kpi"><span>Facturado</span><strong>${{ facturado|floatformat:"0g" }}</strong></div>
+	<div class="kpi"><span>Cobrado</span><strong>${{ total_cobrado|floatformat:"0g" }}</strong></div>
+	<div class="kpi{% if total_pendiente %} alerta{% endif %}"><span>Falta cobrar</span><strong>${{ total_pendiente|floatformat:"0g" }}</strong>{% if cantidad_con_saldo %}<small>{{ cantidad_con_saldo }} alquiler{{ cantidad_con_saldo|pluralize:"es" }}</small>{% endif %}</div>
 </section>
 
-<h2 class="section-title">Alquileres por estado</h2>
-<section class="table-wrap">
-	<table>
-		<thead><tr>{% for texto, cantidad in por_estado %}<th class="num">{{ texto }}</th>{% endfor %}</tr></thead>
-		<tbody><tr>{% for texto, cantidad in por_estado %}<td class="num">{{ cantidad }}</td>{% endfor %}</tr></tbody>
-	</table>
-</section>
+<div class="paneles">
+	<section class="panel">
+		<h2>Alquileres por estado</h2>
+		{% include "reportes/_barras.html" with filas=por_estado %}
+	</section>
 
-<h2 class="section-title">Cargos adicionales (demora, combustible, mantenimiento)</h2>
-{% if cargos %}
-<section class="table-wrap">
-	<table>
-		<thead><tr><th>Tipo</th><th class="num">Cargos</th><th class="num">Importe</th></tr></thead>
-		<tbody>{% for t in cargos_por_tipo %}<tr><td>{{ t.tipo }}</td><td class="num">{{ t.cantidad }}</td><td class="num">${{ t.total|floatformat:"2g" }}</td></tr>{% endfor %}
-		<tr><td><b>Total</b></td><td></td><td class="num"><b>${{ recargos|floatformat:"2g" }}</b></td></tr></tbody>
-	</table>
-</section>
-<section class="table-wrap">
-	<table>
-		<thead><tr><th>Fecha</th><th>Contrato</th><th>Cliente</th><th>Concepto</th><th class="num">Importe</th></tr></thead>
-		<tbody>{% for c in cargos %}<tr><td>{{ c.fecha_cargo|date:"d/m/Y" }}</td><td><a href="{% url 'alquileres:detalle' c.id_contrato_id %}">{{ c.id_contrato.numero_contrato }}</a></td><td>{{ c.id_contrato.id_cliente.apellido }}, {{ c.id_contrato.id_cliente.nombre }}</td><td>{{ c.concepto }}</td><td class="num">${{ c.importe|floatformat:"2g" }}</td></tr>{% endfor %}</tbody>
-	</table>
-</section>
-{% else %}<p class="muted section-title">No hubo cargos adicionales en el período.</p>{% endif %}
+	<section class="panel">
+		<h2>Flota hoy <small>{{ total_flota }} vehículos</small></h2>
+		{% include "reportes/_barras.html" with filas=flota %}
+	</section>
 
-<h2 class="section-title">Cobros por medio de pago</h2>
-{% if cobros %}
-<section class="table-wrap">
-	<table>
-		<thead><tr><th>Medio</th><th class="num">Pagos</th><th class="num">Importe</th></tr></thead>
-		<tbody>{% for c in cobros %}<tr><td>{{ c.medio }}</td><td class="num">{{ c.cantidad }}</td><td class="num">${{ c.total|floatformat:"2g" }}</td></tr>{% endfor %}
-		<tr><td><b>Total</b></td><td></td><td class="num"><b>${{ total_cobrado|floatformat:"2g" }}</b></td></tr></tbody>
-	</table>
-</section>
-{% else %}<p class="muted section-title">No hubo cobros en el período.</p>{% endif %}
+	<section class="panel">
+		<h2>Cobros por medio de pago</h2>
+		{% include "reportes/_barras.html" with filas=cobros pesos=True vacio="Sin cobros en el período." %}
+	</section>
 
-<h2 class="section-title">Vehículos más alquilados</h2>
-{% if vehiculos %}
-<section class="table-wrap">
-	<table>
-		<thead><tr><th>Patente</th><th>Vehículo</th><th class="num">Alquileres</th><th class="num">Días</th><th class="num">Ingresos (sin IVA)</th></tr></thead>
-		<tbody>{% for v in vehiculos %}<tr><td><span class="person">{{ v.id_vehiculo__patente }}</span></td><td>{{ v.id_vehiculo__marca }} {{ v.id_vehiculo__modelo }}</td><td class="num">{{ v.alquileres }}</td><td class="num">{{ v.dias }}</td><td class="num">${{ v.ingresos|floatformat:"2g" }}</td></tr>{% endfor %}</tbody>
-	</table>
-</section>
-{% else %}<p class="muted section-title">No hubo alquileres en el período.</p>{% endif %}
+	<section class="panel">
+		<h2>Cargos extra {% if "reportes.consolidados" in permisos %}<a class="ver-mas" href="{% url 'reportes:cargos_adicionales' %}">Ver detalle</a>{% endif %}</h2>
+		{% include "reportes/_barras.html" with filas=cargos_por_tipo pesos=True vacio="Sin cargos extra en el período." %}
+	</section>
 
-<h2 class="section-title">Clientes con más alquileres</h2>
-{% if clientes %}
-<section class="table-wrap">
-	<table>
-		<thead><tr><th>Cliente</th><th class="num">Alquileres</th><th class="num">Total</th></tr></thead>
-		<tbody>{% for c in clientes %}<tr><td><a href="{% url 'alquileres:cliente_reservas' c.id_cliente %}">{{ c.id_cliente__apellido }}, {{ c.id_cliente__nombre }}</a></td><td class="num">{{ c.alquileres }}</td><td class="num">${{ c.total|floatformat:"2g" }}</td></tr>{% endfor %}</tbody>
-	</table>
-</section>
-{% else %}<p class="muted section-title">No hubo alquileres en el período.</p>{% endif %}
+	<section class="panel">
+		<h2>Vehículos más alquilados</h2>
+		{% if vehiculos %}
+		<ol class="top">{% for v in vehiculos %}<li><span>{{ v.id_vehiculo__marca }} {{ v.id_vehiculo__modelo }} <small>{{ v.id_vehiculo__patente }}</small></span><b>{{ v.alquileres }}</b></li>{% endfor %}</ol>
+		{% else %}<p class="muted">Sin alquileres en el período.</p>{% endif %}
+	</section>
 
-<h2 class="section-title">Saldos pendientes de cobro</h2>
-{% if con_saldo %}
-<section class="table-wrap">
-	<table>
-		<thead><tr><th>N.º</th><th>Cliente</th><th>Estado</th><th class="num">Total a pagar</th><th class="num">Saldo</th></tr></thead>
-		<tbody>{% for c, saldo in con_saldo %}<tr><td><a href="{% url 'alquileres:detalle' c.pk %}">{{ c.numero_contrato }}</a></td><td>{{ c.id_cliente.apellido }}, {{ c.id_cliente.nombre }}</td><td>{{ c.get_estado_display }}</td><td class="num">${{ c.total_a_pagar|floatformat:"2g" }}</td><td class="num">${{ saldo|floatformat:"2g" }}</td></tr>{% endfor %}</tbody>
-	</table>
-</section>
-{% else %}<p class="muted section-title">No hay saldos pendientes.</p>{% endif %}
+	<section class="panel">
+		<h2>Mejores clientes</h2>
+		{% if clientes %}
+		<ol class="top">{% for c in clientes %}<li><a href="{% url 'alquileres:cliente_reservas' c.id_cliente %}">{{ c.id_cliente__apellido }}, {{ c.id_cliente__nombre }}</a><b>${{ c.total|floatformat:"0g" }}</b></li>{% endfor %}</ol>
+		{% else %}<p class="muted">Sin alquileres en el período.</p>{% endif %}
+	</section>
 
-<h2 class="section-title">Estado de la flota (hoy)</h2>
-<section class="table-wrap">
-	<table>
-		<thead><tr>{% for texto, cantidad in flota %}<th class="num">{{ texto }}</th>{% endfor %}<th class="num">Total activos</th></tr></thead>
-		<tbody><tr>{% for texto, cantidad in flota %}<td class="num">{{ cantidad }}</td>{% endfor %}<td class="num"><b>{{ total_flota }}</b></td></tr></tbody>
-	</table>
-</section>
+	<section class="panel">
+		<h2>Falta cobrar <a class="ver-mas" href="{% url 'alquileres:consulta' %}?saldo=CON_SALDO">Ver todos</a></h2>
+		{% if con_saldo %}
+		<ol class="top">{% for c, saldo in con_saldo %}<li><a href="{% url 'alquileres:detalle' c.pk %}">{{ c.id_cliente.apellido }}, {{ c.id_cliente.nombre }} <small>{{ c.numero_contrato }}</small></a><b class="texto-saldo">${{ saldo|floatformat:"0g" }}</b></li>{% endfor %}</ol>
+		{% else %}<p class="muted">No hay saldos pendientes.</p>{% endif %}
+	</section>
 
-<h2 class="section-title">Mantenimiento</h2>
-<section class="table-wrap">
-	<table>
-		<thead><tr><th class="num">Órdenes</th><th class="num">Preventivos</th><th class="num">Correctivos</th><th class="num">Por devolución con fallas</th><th class="num">Pendientes</th><th class="num">Costo (finalizados)</th></tr></thead>
-		<tbody><tr><td class="num">{{ resumen_mant.cantidad }}</td><td class="num">{{ resumen_mant.preventivos }}</td><td class="num">{{ resumen_mant.correctivos }}</td><td class="num">{{ resumen_mant.desde_devolucion }}</td><td class="num">{{ resumen_mant.pendientes }}</td><td class="num">${{ resumen_mant.costo|default:0|floatformat:"2g" }}</td></tr></tbody>
-	</table>
-</section>
-{% if pagos_mant %}
-<section class="table-wrap">
-	<table>
-		<thead><tr><th>Fecha</th><th>N.º</th><th>Patente</th><th>Motivo del pago</th><th class="num">Costo</th><th>Cobrado al cliente</th></tr></thead>
-		<tbody>{% for m in pagos_mant %}<tr><td>{{ m.fecha_mantenimiento|date:"d/m/Y" }}</td><td><a href="{% url 'mantenimiento:detalle' m.pk %}">{{ m.pk }}</a></td><td>{{ m.id_vehiculo.patente }}</td><td>{{ m.concepto_pago|default:m.descripcion }}</td><td class="num">${{ m.costo|floatformat:"2g" }}</td><td>{% for c in m.cargos.all %}<a href="{% url 'alquileres:detalle' c.id_contrato_id %}">{{ c.id_contrato.numero_contrato }}</a>{% empty %}No (costo de la empresa){% endfor %}</td></tr>{% endfor %}</tbody>
-	</table>
-</section>
-{% endif %}
-{% if mant_vehiculo %}
-<section class="table-wrap">
-	<table>
-		<thead><tr><th>Patente</th><th class="num">Órdenes</th><th class="num">Costo</th></tr></thead>
-		<tbody>{% for m in mant_vehiculo %}<tr><td><a href="{% url 'mantenimiento:historial' m.id_vehiculo %}">{{ m.id_vehiculo__patente }}</a></td><td class="num">{{ m.cantidad }}</td><td class="num">${{ m.costo|default:0|floatformat:"2g" }}</td></tr>{% endfor %}</tbody>
-	</table>
-</section>
-{% endif %}
+	<section class="panel">
+		<h2>Mantenimiento</h2>
+		<div class="mini-kpis">
+			<div><strong>{{ resumen_mant.cantidad }}</strong><span>Órdenes</span></div>
+			<div><strong>{{ resumen_mant.pendientes }}</strong><span>Pendientes</span></div>
+			<div><strong>{{ resumen_mant.desde_devolucion }}</strong><span>Por fallas</span></div>
+			<div><strong>${{ resumen_mant.costo|default:0|floatformat:"0g" }}</strong><span>Costo</span></div>
+		</div>
+	</section>
+</div>
 {% endblock %}

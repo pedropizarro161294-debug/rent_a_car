@@ -3,9 +3,8 @@
 {% block content %}
 <section class="page-heading">
 	<div>
-		<p class="eyebrow">Flota / Mantenimiento</p>
 		<h1>Mantenimiento</h1>
-		<p class="muted">Mientras un mantenimiento está pendiente, el vehículo no se puede alquilar. Los correctivos también nacen de una devolución con fallas.</p>
+		<p class="muted">Mientras una orden está pendiente, el vehículo no se puede alquilar.</p>
 	</div>
 	<a class="button" href="{% url 'mantenimiento:registrar' %}"><span aria-hidden="true">＋</span> Nuevo mantenimiento</a>
 </section>
@@ -18,22 +17,25 @@
 	{% if filtrado %}<a class="button secondary" href="{% url 'mantenimiento:consulta' %}">Limpiar</a>{% endif %}
 </form>
 {% if mantenimientos %}
+<section class="kpis">
+	<div class="kpi{% if pendientes %} alerta{% endif %}"><span>En el taller ahora</span><strong>{{ pendientes }}</strong><small>pendiente{{ pendientes|pluralize }}</small></div>
+	<div class="kpi"><span>Terminados</span><strong>{{ finalizados }}</strong></div>
+	<div class="kpi"><span>Gastado en arreglos</span><strong>${{ gastado|floatformat:"0g" }}</strong></div>
+	<div class="kpi"><span>Cobrado a clientes</span><strong>${{ cobrado_clientes|floatformat:"0g" }}</strong><small>por daños en alquileres</small></div>
+</section>
 <section class="table-wrap">
-	<div class="table-count">{{ mantenimientos|length }} mantenimiento{{ mantenimientos|length|pluralize:"s" }} · {{ pendientes }} pendiente{{ pendientes|pluralize:"s" }} · Costo de los finalizados: ${{ costo_total|floatformat:"2g" }}</div>
-	<table>
-		<thead><tr><th>N.º</th><th>Fecha</th><th>Vehículo</th><th>Tipo</th><th>Origen</th><th class="num">Costo</th><th>Motivo del pago</th><th>Registró</th><th>Estado</th><th><span class="sr-only">Acciones</span></th></tr></thead>
+	<table class="tabla-mantenimiento">
+		<thead><tr><th>Fecha</th><th>Vehículo</th><th>Qué se hizo</th><th>Por qué</th><th class="num">Costo</th><th>Lo paga</th><th>Estado</th><th><span class="sr-only">Acciones</span></th></tr></thead>
 		<tbody>
 		{% for m in mantenimientos %}
 		<tr>
-			<td><span class="person">{{ m.pk }}</span></td>
 			<td>{{ m.fecha_mantenimiento|date:"d/m/Y" }}</td>
-			<td><a href="{% url 'mantenimiento:historial' m.id_vehiculo.pk %}">{{ m.id_vehiculo.patente }}</a> · {{ m.id_vehiculo.marca }} {{ m.id_vehiculo.modelo }}</td>
-			<td>{{ m.get_tipo_mantenimiento_display }}</td>
-			<td>{% if m.id_recepcion %}Devolución {{ m.id_recepcion.id_contrato.numero_contrato }}{% else %}Orden manual{% endif %}</td>
-			<td class="num">{% if m.estado == "FINALIZADO" %}${{ m.costo|floatformat:"2g" }}{% else %}—{% endif %}</td>
-			<td>{{ m.concepto_pago|default:"—" }}</td>
-			<td>{{ m.id_empleado.nombre_usuario }}</td>
-			<td><span class="badge {% if m.estado == 'FINALIZADO' %}finalizado{% else %}alquilado{% endif %}">{{ m.get_estado_display }}</span></td>
+			<td><a href="{% url 'mantenimiento:historial' m.id_vehiculo.pk %}">{{ m.id_vehiculo.patente }}</a><br><small class="muted">{{ m.id_vehiculo.marca }} {{ m.id_vehiculo.modelo }}</small></td>
+			<td class="trabajo">{{ m.trabajo|default:"—" }}</td>
+			<td>{% if m.id_recepcion %}Daño al devolver<br><small class="muted">alquiler <a href="{% url 'alquileres:detalle' m.id_recepcion.id_contrato_id %}">{{ m.id_recepcion.id_contrato.numero_contrato }}</a></small>{% elif m.tipo_mantenimiento == "PREVENTIVO" %}Control preventivo{% else %}Reparación{% endif %}</td>
+			<td class="num">{% if m.estado == "PENDIENTE" %}<span class="muted">—</span>{% elif m.falta_costo %}<span class="badge saldo-a-cobrar" title="Fue un daño al devolver el auto y se finalizó con costo $0">Sin costo</span>{% else %}${{ m.costo|floatformat:"0g" }}{% endif %}</td>
+			<td>{% if m.estado == "PENDIENTE" or not m.costo %}<span class="muted">—</span>{% elif m.cobrado_al_cliente %}Cliente{% else %}Empresa{% endif %}</td>
+			<td><span class="badge {% if m.estado == 'FINALIZADO' %}finalizado{% else %}alquilado{% endif %}">{% if m.estado == "PENDIENTE" %}En taller{% else %}Terminado{% endif %}</span></td>
 			<td><a class="button secondary" href="{% url 'mantenimiento:detalle' m.pk %}">{% if m.estado == "PENDIENTE" %}Finalizar{% else %}Ver{% endif %}</a></td>
 		</tr>
 		{% endfor %}
@@ -41,6 +43,6 @@
 	</table>
 </section>
 {% else %}
-<section class="empty-state"><p class="eyebrow">Sin resultados</p><h2>No hay mantenimientos para mostrar</h2><p>{% if filtrado %}Probá con otros filtros.{% else %}Todavía no se registró ningún mantenimiento.{% endif %}</p></section>
+<section class="empty-state"><h2>No hay mantenimientos para mostrar</h2><p>{% if filtrado %}Probá con otros filtros.{% else %}Todavía no se registró ningún mantenimiento.{% endif %}</p></section>
 {% endif %}
 {% endblock %}

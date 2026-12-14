@@ -122,10 +122,10 @@ def ranking_clientes(desde, hasta, estado=""):
     top = ordenadas[: max(1, round(len(ordenadas) * 0.2))] if ordenadas else []
     top_total = sum((f["facturado"] for f in top), CERO)
     reporte.resumen = [
-        ("Clientes con alquileres", str(len(ordenadas)), "En el período"),
-        ("Facturación", pesos(total), f"Cobrado {pesos(cobrado)}"),
-        ("Ticket promedio por cliente", pesos(total / len(ordenadas) if ordenadas else 0), "Facturado / clientes"),
-        ("Concentración (20 % top)", porcentaje(top_total * 100 / total if total else 0), f"{len(top)} cliente(s) del ranking"),
+        ("Clientes", str(len(ordenadas)), "con alquileres"),
+        ("Facturado", pesos(total), f"Cobrado {pesos(cobrado)}"),
+        ("Promedio por cliente", pesos(total / len(ordenadas) if ordenadas else 0), ""),
+        (f"Peso de los {len(top)} mejores", porcentaje(top_total * 100 / total if total else 0), "de lo facturado"),
     ]
     return reporte
 
@@ -302,10 +302,10 @@ def rentabilidad_vehiculos(desde, hasta, categoria=None):
     ]
     mejor = datos[0]["v"].patente if datos else "—"
     reporte.resumen = [
-        ("Ingresos (alquiler + cargos adicionales)", pesos(ing + rec), f"{len(datos)} vehículos"),
-        ("Costo de mantenimiento", pesos(cos), "Órdenes finalizadas"),
+        ("Ingresos", pesos(ing + rec), f"{len(datos)} vehículos"),
+        ("Costo de mantenimiento", pesos(cos), ""),
         ("Resultado", pesos(res), f"Margen {porcentaje(res * 100 / (ing + rec)) if ing + rec else '—'}"),
-        ("Ocupación media de la flota", porcentaje(ocupacion), f"Más rentable: {mejor}"),
+        ("Ocupación media", porcentaje(ocupacion), f"Más rentable: {mejor}"),
     ]
     return reporte
 
