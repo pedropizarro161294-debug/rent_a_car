@@ -15,17 +15,18 @@
 	<div class="field narrow">{{ form.estado.label_tag }}{{ form.estado }}</div>
 	<div class="field">{{ form.cliente.label_tag }}{{ form.cliente }}</div>
 	<div class="field">{{ form.vehiculo.label_tag }}{{ form.vehiculo }}</div>
+	<div class="field narrow">{{ form.saldo.label_tag }}{{ form.saldo }}</div>
 	<button class="button" type="submit">Filtrar</button>
 	{% if filtrado %}<a class="button secondary" href="{% url 'alquileres:consulta' %}">Limpiar</a>{% endif %}
 </form>
 {% if contratos %}
 <section class="table-wrap">
-	<div class="table-count">{{ contratos|length }} alquiler{{ contratos|length|pluralize:"es" }} · Total no anulado: ${{ total_facturado|floatformat:"2g" }}</div>
+	<div class="table-count">{{ contratos|length }} alquiler{{ contratos|length|pluralize:"es" }} · Total no anulado: ${{ total_facturado|floatformat:"2g" }}{% if cantidad_con_saldo %} · <a href="?saldo=CON_SALDO" class="saldo-resumen">{{ cantidad_con_saldo }} con saldo a cobrar: ${{ total_a_cobrar|floatformat:"2g" }}</a>{% endif %}</div>
 	<table>
-		<thead><tr><th>N.º</th><th>Fecha</th><th>Cliente</th><th>Período</th><th class="num">Días</th><th class="num">Vehículos</th><th class="num">Total</th><th>Registró</th><th>Estado</th><th><span class="sr-only">Acciones</span></th></tr></thead>
+		<thead><tr><th>N.º</th><th>Fecha</th><th>Cliente</th><th>Período</th><th class="num">Días</th><th class="num">Vehículos</th><th class="num">Total</th><th class="num">Saldo</th><th>Registró</th><th>Estado</th><th><span class="sr-only">Acciones</span></th></tr></thead>
 		<tbody>
 		{% for c in contratos %}
-		<tr>
+		<tr{% if c.saldo_a_cobrar > 0 %} class="fila-saldo"{% endif %}>
 			<td><span class="person">{{ c.numero_contrato }}</span></td>
 			<td>{{ c.fecha_contrato|date:"d/m/Y H:i" }}</td>
 			<td><a href="{% url 'alquileres:cliente_reservas' c.id_cliente.pk %}">{{ c.id_cliente.apellido }}, {{ c.id_cliente.nombre }}</a></td>
@@ -33,6 +34,7 @@
 			<td class="num">{{ c.cantidad_dias }}</td>
 			<td class="num">{{ c.total_vehiculos }}</td>
 			<td class="num">${{ c.monto_total|floatformat:"2g" }}</td>
+			<td class="num">{% if c.saldo_a_cobrar > 0 %}<span class="badge saldo-a-cobrar" title="Saldo pendiente de cobro">A cobrar ${{ c.saldo_a_cobrar|floatformat:"2g" }}</span>{% else %}<span class="muted">—</span>{% endif %}</td>
 			<td>{{ c.id_empleado.nombre_usuario }}</td>
 			<td><span class="badge {% if c.estado == 'ANULADO' %}anulado{% elif c.estado == 'FINALIZADO' %}finalizado{% elif c.estado == 'EN_CURSO' %}alquilado{% endif %}">{{ c.get_estado_display }}</span></td>
 			<td><div class="actions">

@@ -203,6 +203,11 @@ class ConsultaAlquilerForm(forms.Form):
     estado = forms.ChoiceField(label="Estado", required=False, choices=[("", "Todos")] + ContratoAlquiler.ESTADO_CONTRATO)
     cliente = forms.ModelChoiceField(label="Cliente", required=False, queryset=Cliente.objects.none(), empty_label="Todos")
     vehiculo = forms.ModelChoiceField(label="Vehículo", required=False, queryset=Vehiculo.objects.none(), empty_label="Todos")
+    saldo = forms.ChoiceField(
+        label="Saldo",
+        required=False,
+        choices=[("", "Todos"), ("CON_SALDO", "Con saldo a cobrar"), ("SIN_SALDO", "Sin saldo")],
+    )
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)

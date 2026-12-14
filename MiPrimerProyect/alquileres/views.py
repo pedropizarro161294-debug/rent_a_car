@@ -52,7 +52,7 @@ def registrar(request):
 @permiso_requerido("alquileres.consultar")
 def consulta(request):
     form = ConsultaAlquilerForm(request.GET or None)
-    contratos = (
+    contratos = servicios.anotar_saldo(
         ContratoAlquiler.objects.select_related("id_cliente", "id_empleado")
         .annotate(total_vehiculos=Count("detalles"))
         .order_by("-fecha_contrato")
@@ -69,13 +69,25 @@ def consulta(request):
             contratos = contratos.filter(id_cliente=d["cliente"])
         if d["vehiculo"]:
             contratos = contratos.filter(detalles__id_vehiculo=d["vehiculo"]).distinct()
+        if d["saldo"] == "CON_SALDO":
+            contratos = contratos.filter(saldo_a_cobrar__gt=0)
+        elif d["saldo"] == "SIN_SALDO":
+            contratos = contratos.filter(saldo_a_cobrar__lte=0)
     elif form.is_bound:
         contratos = contratos.none()
     totales = contratos.exclude(estado="ANULADO").aggregate(total=Sum("monto_total"))
+    con_saldo = [c for c in contratos if c.saldo_a_cobrar > 0]
     return render(
         request,
         "alquileres/consulta.html",
-        {"form": form, "contratos": contratos, "total_facturado": totales["total"] or 0, "filtrado": bool(request.GET)},
+        {
+            "form": form,
+            "contratos": contratos,
+            "total_facturado": totales["total"] or 0,
+            "filtrado": bool(request.GET),
+            "cantidad_con_saldo": len(con_saldo),
+            "total_a_cobrar": sum((c.saldo_a_cobrar for c in con_saldo), 0),
+        },
     )
 
 
@@ -266,7 +278,7 @@ def comprobante(request, pk):
 def cliente_reservas(request, pk):
     """Historial de un cliente: todos sus alquileres (y reservas, si tiene) en una sola pantalla."""
     cliente = get_object_or_404(Cliente.objects.prefetch_related("telefonos"), pk=pk)
-    contratos = (
+    contratos = servicios.anotar_saldo(
         cliente.contratos.select_related("id_empleado")
         .annotate(total_vehiculos=Count("detalles"))
         .order_by("-fecha_contrato")
@@ -289,5 +301,6 @@ def cliente_reservas(request, pk):
             "estados": ContratoAlquiler.ESTADO_CONTRATO,
             "total_gastado": totales["total"] or 0,
             "cantidad_validos": totales["cantidad"],
+            "total_a_cobrar": sum((c.saldo_a_cobrar for c in servicios.anotar_saldo(cliente.contratos.all()) if c.saldo_a_cobrar > 0), 0),
         },
     )

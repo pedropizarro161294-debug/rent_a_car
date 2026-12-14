@@ -17,7 +17,9 @@ transaction.atomic(): si algo falla, no queda nada a medias (se revierte todo).
 from decimal import ROUND_HALF_UP, Decimal
 
 from django.core.exceptions import ValidationError
-from django.db import transaction
+from django.db import models, transaction
+from django.db.models import Case, F, OuterRef, Subquery, Sum, Value, When
+from django.db.models.functions import Coalesce
 from django.utils import timezone
 
 from auditoria.servicios import instantanea, registrar
@@ -28,6 +30,33 @@ from miprimerapp.models import (
 
 TASA_IVA = Decimal("21")
 CENTAVOS = Decimal("0.01")
+
+
+def _suma_por_contrato(modelo, **filtros):
+    """Subconsulta con la suma de importes de un contrato (pagos o cargos)."""
+    importes = (
+        modelo.objects.filter(id_contrato=OuterRef("pk"), **filtros)
+        .order_by()
+        .values("id_contrato")
+        .annotate(t=Sum("importe"))
+        .values("t")
+    )
+    decimal = models.DecimalField(max_digits=14, decimal_places=2)
+    return Coalesce(Subquery(importes, output_field=decimal), Value(Decimal("0")), output_field=decimal)
+
+
+def anotar_saldo(contratos):
+    """Agrega `saldo_a_cobrar` a cada contrato del queryset, calculado en la base de datos
+    (mismo cálculo que ContratoAlquiler.saldo(): total + cargos - pagos registrados; 0 si está anulado).
+    Así los listados pueden mostrar y filtrar los alquileres con saldo a cobrar."""
+    decimal = models.DecimalField(max_digits=14, decimal_places=2)
+    return contratos.annotate(
+        saldo_a_cobrar=Case(
+            When(estado="ANULADO", then=Value(Decimal("0"))),
+            default=F("monto_total") + _suma_por_contrato(CargoContrato) - _suma_por_contrato(Pago, estado="REGISTRADO"),
+            output_field=decimal,
+        )
+    )
 # Precio por litro de combustible faltante si no está cargado en configuracion.
 CLAVE_PRECIO_LITRO = "combustible.precio_litro"
 PRECIO_LITRO_POR_DEFECTO = Decimal("3500")

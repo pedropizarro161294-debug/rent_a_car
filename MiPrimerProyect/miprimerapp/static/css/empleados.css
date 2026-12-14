@@ -1284,3 +1284,9 @@ table tfoot td {
 .tabla-reporte th.num {
     white-space: nowrap;
 }
+
+/* Alquileres con saldo a cobrar: etiqueta, fila resaltada y resumen del listado */
+.badge.saldo-a-cobrar { background: #fbe3dd; color: #913b2c; }
+tr.fila-saldo td:first-child { box-shadow: inset 4px 0 0 #c9553f; }
+.saldo-resumen { color: #913b2c; font-weight: 750; }
+.texto-saldo { color: #913b2c; }
