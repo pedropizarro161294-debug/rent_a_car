@@ -4,7 +4,7 @@
 <section class="page-heading">
 	<div>
 		<p class="eyebrow">Alquileres / Detalle</p>
-		<h1>Alquiler {{ contrato.numero_contrato }} <span class="badge {% if contrato.estado == 'ANULADO' %}anulado{% elif contrato.estado == 'FINALIZADO' %}finalizado{% elif contrato.estado == 'EN_CURSO' %}alquilado{% endif %}">{{ contrato.get_estado_display }}</span></h1>
+		<h1>Alquiler {{ contrato.numero_contrato }} <span class="badge {% if contrato.estado == 'ANULADO' %}anulado{% elif contrato.estado == 'FINALIZADO' %}finalizado{% elif contrato.estado == 'EN_CURSO' %}alquilado{% endif %}">{{ contrato.get_estado_display }}</span>{% if contrato.saldo > 0 %} <span class="badge saldo-a-cobrar">Saldo a cobrar ${{ contrato.saldo|floatformat:"2g" }}</span>{% endif %}</h1>
 		<p class="muted">Registrado el {{ contrato.fecha_contrato|date:"d/m/Y H:i" }} por {{ contrato.id_empleado.apellido }}, {{ contrato.id_empleado.nombre }} ({{ contrato.id_empleado.nombre_usuario }}).</p>
 	</div>
 	<div class="actions">

@@ -246,3 +246,45 @@ class ComandoDatosCargosTests(CircuitoBase):
         self.assertIn("venció ayer", salida.getvalue())
         with self.assertRaises(CommandError):
             call_command("cargar_datos_cargos", stdout=StringIO())
+
+
+class SaldoACobrarEnListadosTests(CircuitoBase):
+    """Los alquileres que quedan con saldo a cobrar se distinguen en el listado y se pueden filtrar."""
+
+    def setUp(self):
+        super().setUp()
+        self.pagar()
+        self.entregar(self.v1)
+        self.entregar(self.v2)
+        self.recibir(self.v1, otros_cargos=Decimal("8000"), concepto_otros_cargos="Limpieza de tapizado")
+        self.recibir(self.v2)
+        # Un segundo alquiler sin saldo (pagado completo).
+        self.pagado = servicios.registrar_alquiler(
+            cliente=self.cliente, vehiculos=[self.v2], fecha_inicio=self.hoy + timedelta(days=10),
+            fecha_fin=self.hoy + timedelta(days=11), porcentaje_descuento=Decimal("0"), condiciones="", usuario=self.empleado,
+        )
+        servicios.registrar_pago(self.pagado, importe=self.pagado.saldo(), medio_pago="EFECTIVO", datos_tarjeta="",
+                                 comprobante_bancario="", usuario=self.empleado)
+
+    def test_anotacion_coincide_con_el_saldo_del_modelo(self):
+        for c in servicios.anotar_saldo(ContratoAlquiler.objects.all()):
+            self.assertEqual(c.saldo_a_cobrar, c.saldo())
+        self.assertEqual(servicios.anotar_saldo(ContratoAlquiler.objects.filter(pk=self.contrato.pk)).get().saldo_a_cobrar, Decimal("8000.00"))
+
+    def test_listado_marca_y_filtra_los_que_tienen_saldo(self):
+        ingresar(self.client, self.empleado.nombre_usuario)
+        r = self.client.get(reverse("alquileres:consulta"))
+        self.assertContains(r, "A cobrar $8.000,00")
+        self.assertContains(r, "1 con saldo a cobrar")
+        r = self.client.get(reverse("alquileres:consulta"), {"saldo": "CON_SALDO"})
+        self.assertEqual([c.pk for c in r.context["contratos"]], [self.contrato.pk])
+        r = self.client.get(reverse("alquileres:consulta"), {"saldo": "SIN_SALDO"})
+        self.assertEqual([c.pk for c in r.context["contratos"]], [self.pagado.pk])
+
+    def test_detalle_y_cliente_muestran_el_saldo(self):
+        ingresar(self.client, self.empleado.nombre_usuario)
+        r = self.client.get(reverse("alquileres:detalle", args=[self.contrato.pk]))
+        self.assertContains(r, "Saldo a cobrar $8.000,00")
+        r = self.client.get(reverse("alquileres:cliente_reservas", args=[self.cliente.pk]))
+        self.assertEqual(r.context["total_a_cobrar"], Decimal("8000.00"))
+        self.assertContains(r, "A cobrar $8.000,00")

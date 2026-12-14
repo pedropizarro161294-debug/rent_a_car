@@ -16,6 +16,7 @@
 <section class="stats" aria-label="Resumen del cliente">
 	<article class="stat"><span class="stat-label">Alquileres (sin anulados)</span><strong>{{ cantidad_validos }}</strong></article>
 	<article class="stat"><span class="stat-label">Total facturado</span><strong>${{ total_gastado|floatformat:"2g" }}</strong></article>
+	<article class="stat"><span class="stat-label">Saldo a cobrar</span><strong{% if total_a_cobrar > 0 %} class="texto-saldo"{% endif %}>${{ total_a_cobrar|floatformat:"2g" }}</strong></article>
 	<article class="stat"><span class="stat-label">Estado del cliente</span><strong>{{ cliente.get_estado_display }}</strong></article>
 </section>
 
@@ -34,16 +35,17 @@
 <section class="table-wrap">
 	<div class="table-count">{{ contratos|length }} alquiler{{ contratos|length|pluralize:"es" }}</div>
 	<table>
-		<thead><tr><th>N.º</th><th>Fecha</th><th>Período</th><th class="num">Días</th><th class="num">Vehículos</th><th class="num">Total</th><th>Registró</th><th>Estado</th><th><span class="sr-only">Acciones</span></th></tr></thead>
+		<thead><tr><th>N.º</th><th>Fecha</th><th>Período</th><th class="num">Días</th><th class="num">Vehículos</th><th class="num">Total</th><th class="num">Saldo</th><th>Registró</th><th>Estado</th><th><span class="sr-only">Acciones</span></th></tr></thead>
 		<tbody>
 		{% for c in contratos %}
-		<tr>
+		<tr{% if c.saldo_a_cobrar > 0 %} class="fila-saldo"{% endif %}>
 			<td><span class="person">{{ c.numero_contrato }}</span></td>
 			<td>{{ c.fecha_contrato|date:"d/m/Y H:i" }}</td>
 			<td>{{ c.fecha_inicio|date:"d/m/Y" }} al {{ c.fecha_fin|date:"d/m/Y" }}</td>
 			<td class="num">{{ c.cantidad_dias }}</td>
 			<td class="num">{{ c.total_vehiculos }}</td>
 			<td class="num">${{ c.monto_total|floatformat:"2g" }}</td>
+			<td class="num">{% if c.saldo_a_cobrar > 0 %}<span class="badge saldo-a-cobrar" title="Saldo pendiente de cobro">A cobrar ${{ c.saldo_a_cobrar|floatformat:"2g" }}</span>{% else %}<span class="muted">—</span>{% endif %}</td>
 			<td>{{ c.id_empleado.nombre_usuario }}</td>
 			<td><span class="badge {% if c.estado == 'ANULADO' %}anulado{% elif c.estado == 'FINALIZADO' %}finalizado{% elif c.estado == 'EN_CURSO' %}alquilado{% endif %}">{{ c.get_estado_display }}</span></td>
 			<td><div class="actions">
