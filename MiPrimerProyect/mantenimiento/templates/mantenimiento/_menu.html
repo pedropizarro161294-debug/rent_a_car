@@ -1,7 +1,6 @@
 {% with actual=request.resolver_match.url_name %}
 <div class="reportes-menu" role="navigation" aria-label="Mantenimiento">
-	<a href="{% url 'mantenimiento:consulta' %}"{% if actual == 'consulta' %} aria-current="page"{% endif %}>Órdenes</a>
-	<a href="{% url 'mantenimiento:pagos' %}"{% if actual == 'pagos' %} aria-current="page"{% endif %}>Pagos</a>
+	<a href="{% url 'mantenimiento:consulta' %}"{% if actual == 'consulta' %} aria-current="page"{% endif %}>Todos los arreglos</a>
 	<a href="{% url 'mantenimiento:por_vehiculo' %}"{% if actual == 'por_vehiculo' %} aria-current="page"{% endif %}>Por vehículo</a>
 </div>
 {% endwith %}

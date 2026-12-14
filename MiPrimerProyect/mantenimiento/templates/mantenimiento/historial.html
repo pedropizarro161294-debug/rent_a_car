@@ -3,12 +3,11 @@
 {% block content %}
 <section class="page-heading">
 	<div>
-		<p class="eyebrow">Flota / Vehículos / Historial</p>
 		<h1>{{ vehiculo.patente }} · {{ vehiculo.marca }} {{ vehiculo.modelo }} <span class="badge {% if vehiculo.estado_operativo == 'ALQUILADO' %}alquilado{% elif vehiculo.estado_operativo != 'DISPONIBLE' %}inactive{% endif %}">{{ vehiculo.get_estado_operativo_display }}</span></h1>
 		<p class="muted">{{ vehiculo.id_categoria.nombre_categoria }} · Último kilometraje registrado: {{ ultimo_km }} km · Costo total de mantenimiento: ${{ costo_total|floatformat:"2g" }}</p>
 	</div>
 	<div class="actions">
-		<a class="button secondary" href="{% url 'mantenimiento:por_vehiculo' %}">Historial de la flota</a>
+		<a class="button secondary" href="{% url 'mantenimiento:por_vehiculo' %}">Volver</a>
 		{% if vehiculo.estado == "ACTIVO" and vehiculo.estado_operativo != "ALQUILADO" %}<a class="button" href="{% url 'mantenimiento:registrar' %}?vehiculo={{ vehiculo.pk }}">Nuevo mantenimiento</a>{% endif %}
 	</div>
 </section>

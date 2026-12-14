@@ -11,8 +11,9 @@
 {% include "mantenimiento/_menu.html" %}
 <form class="toolbar" method="get" novalidate>
 	<div class="field narrow">{{ form.estado.label_tag }}{{ form.estado }}</div>
-	<div class="field narrow">{{ form.tipo.label_tag }}{{ form.tipo }}</div>
+	<div class="field narrow">{{ form.paga.label_tag }}{{ form.paga }}</div>
 	<div class="field">{{ form.vehiculo.label_tag }}{{ form.vehiculo }}</div>
+	<div class="field">{{ form.buscar.label_tag }}{{ form.buscar }}</div>
 	<button class="button" type="submit">Filtrar</button>
 	{% if filtrado %}<a class="button secondary" href="{% url 'mantenimiento:consulta' %}">Limpiar</a>{% endif %}
 </form>
