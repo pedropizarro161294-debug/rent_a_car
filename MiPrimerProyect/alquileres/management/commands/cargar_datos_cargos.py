@@ -1,6 +1,6 @@
 # Uso: python manage.py cargar_datos_cargos
 #
-# Devolución del profesor: carga casos de prueba para ver funcionando el cargo por
+# Devolución del profesor: carga casos de ejemplo para ver funcionando el cargo por
 # combustible y el motivo de los pagos de mantenimiento, SIN borrar nada de la base:
 #   - capacidad del tanque de cada vehículo según su categoría (si sigue en 50 L);
 #   - alquileres ya devueltos con distintos niveles de tanque (3/4, 1/2, 1/4, reserva),
@@ -32,7 +32,8 @@ from miprimerapp.models import (
     Mantenimiento, Pago, Recepcion, Vehiculo,
 )
 
-MARCA = "Datos de prueba: cargos adicionales"
+# Observación de los alquileres que carga este comando (se ve en el detalle y el comprobante).
+MARCA = "Devolver el vehículo con el mismo nivel de combustible con que se retiró."
 TANQUE_POR_CATEGORIA = {"Económico": 45, "Sedán": 55, "Camioneta 4x4": 80}
 CLIENTES = [
     ("90100001", "Ríos", "Marcelo"), ("90100002", "Sosa", "Valeria"), ("90100003", "Medina", "Hernán"),
@@ -53,11 +54,11 @@ HISTORIA = [
 
 
 class Command(BaseCommand):
-    help = "Carga casos de prueba de cargo por combustible y motivo de los pagos de mantenimiento (no borra nada)."
+    help = "Carga casos de ejemplo de cargo por combustible y motivo de los pagos de mantenimiento (no borra nada)."
 
     def handle(self, *args, **options):
-        if ContratoAlquiler.objects.filter(condiciones=MARCA).exists():
-            raise CommandError("Los datos de prueba de cargos ya están cargados.")
+        if self.cargados().exists():
+            raise CommandError("Los datos de ejemplo de cargos ya están cargados.")
         if not Vehiculo.objects.filter(estado="ACTIVO").exists():
             call_command("cargar_datos_ejemplo", stdout=self.stdout)
         self.empleado = (
@@ -79,15 +80,19 @@ class Command(BaseCommand):
                 self.caso_historico(i, *caso, usados=usados)
             self.para_recibir_en_vivo(usados)
             self.para_finalizar_en_vivo(usados)
-        cargos = CargoContrato.objects.filter(id_contrato__condiciones=MARCA)
+        cargos = CargoContrato.objects.filter(id_contrato__in=self.cargados())
         self.stdout.write(self.style.SUCCESS(
-            f"Listo: {ContratoAlquiler.objects.filter(condiciones=MARCA).count()} alquileres de prueba, "
+            f"Listo: {self.cargados().count()} alquileres de ejemplo, "
             f"{cargos.filter(tipo_cargo='COMBUSTIBLE').count()} cargos por combustible, "
             f"{cargos.filter(tipo_cargo='MANTENIMIENTO').count()} mantenimientos cobrados al cliente. "
             f"Precio por litro usado: ${pesos(self.precio)}."
         ))
 
     # ------------------------------------------------------------ preparación
+    def cargados(self):
+        """Alquileres que cargó este comando: los de sus clientes con su observación."""
+        return ContratoAlquiler.objects.filter(condiciones=MARCA, id_cliente__dni__in=[dni for dni, _, _ in CLIENTES])
+
     def capacidades(self):
         for vehiculo in Vehiculo.objects.select_related("id_categoria").filter(capacidad_tanque=50):
             litros_tanque = TANQUE_POR_CATEGORIA.get(vehiculo.id_categoria.nombre_categoria)
@@ -112,13 +117,13 @@ class Command(BaseCommand):
         return vehiculo
 
     def vehiculo_nuevo(self):
-        """Si toda la flota está ocupada, se agrega un vehículo de prueba."""
+        """Si toda la flota está ocupada, se agrega un vehículo más."""
         from miprimerapp.models import CategoriaVehiculo
 
         categoria = CategoriaVehiculo.objects.filter(estado="ACTIVO").order_by("tarifa").first()
         n = Vehiculo.objects.filter(patente__startswith="PR").count() + 1
         return Vehiculo.objects.create(
-            patente=f"PR{n:03d}XX", marca="Fiat", modelo="Cronos 1.3 (prueba)", id_categoria=categoria,
+            patente=f"PR{n:03d}XX", marca="Fiat", modelo="Cronos 1.3", id_categoria=categoria,
             capacidad_tanque=TANQUE_POR_CATEGORIA.get(categoria.nombre_categoria, 50),
         )
 

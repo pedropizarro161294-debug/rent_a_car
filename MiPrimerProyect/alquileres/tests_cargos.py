@@ -238,7 +238,9 @@ class ComandoDatosCargosTests(CircuitoBase):
         salida = StringIO()
         call_command("cargar_datos_cargos", stdout=salida)
         self.assertEqual(ContratoAlquiler.objects.count(), antes + 10)
-        cargos = CargoContrato.objects.filter(id_contrato__condiciones__startswith="Datos de prueba")
+        from alquileres.management.commands.cargar_datos_cargos import MARCA
+
+        cargos = CargoContrato.objects.filter(id_contrato__condiciones=MARCA)
         self.assertEqual(cargos.filter(tipo_cargo="COMBUSTIBLE").count(), 7)
         self.assertEqual(cargos.filter(tipo_cargo="MANTENIMIENTO").count(), 2)
         self.assertTrue(Mantenimiento.objects.filter(concepto_pago="Pago por luz de giro izquierda quemada").exists())
@@ -288,3 +290,28 @@ class SaldoACobrarEnListadosTests(CircuitoBase):
         r = self.client.get(reverse("alquileres:cliente_reservas", args=[self.cliente.pk]))
         self.assertEqual(r.context["total_a_cobrar"], Decimal("8000.00"))
         self.assertContains(r, "A cobrar $8.000,00")
+
+
+class ComandoQuitarTextosPruebaTests(CircuitoBase):
+    def test_corrige_los_textos_viejos_sin_borrar_registros(self):
+        from io import StringIO
+
+        from django.core.management import call_command
+
+        from alquileres.management.commands.cargar_datos_cargos import MARCA
+        from miprimerapp.models import Vehiculo
+
+        call_command("cargar_datos_cargos", stdout=StringIO())
+        contratos = ContratoAlquiler.objects.filter(condiciones=MARCA)
+        cantidad = contratos.count()
+        contratos.update(condiciones="Datos de prueba: cargos adicionales")
+        vehiculo = Vehiculo.objects.order_by("pk").first()
+        Vehiculo.objects.filter(pk=vehiculo.pk).update(modelo="Cronos 1.3 (prueba)")
+
+        salida = StringIO()
+        call_command("quitar_textos_prueba", stdout=salida)
+        self.assertEqual(ContratoAlquiler.objects.filter(condiciones=MARCA).count(), cantidad)
+        self.assertFalse(ContratoAlquiler.objects.filter(condiciones__icontains="prueba").exists())
+        vehiculo.refresh_from_db()
+        self.assertEqual(vehiculo.modelo, "Cronos 1.3")
+        self.assertIn('No queda ningún texto "prueba"', salida.getvalue())
