@@ -1290,3 +1290,4 @@ table tfoot td {
 tr.fila-saldo td:first-child { box-shadow: inset 4px 0 0 #c9553f; }
 .saldo-resumen { color: #913b2c; font-weight: 750; }
 .texto-saldo { color: #913b2c; }
+.notice.cobro { border-left-color: #c9553f; background: #fbeae6; color: #7a2e20; }

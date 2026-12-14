@@ -315,3 +315,27 @@ class ComandoQuitarTextosPruebaTests(CircuitoBase):
         vehiculo.refresh_from_db()
         self.assertEqual(vehiculo.modelo, "Cronos 1.3")
         self.assertIn('No queda ningún texto "prueba"', salida.getvalue())
+
+
+class PagoDespuesDeLaDevolucionTests(CircuitoBase):
+    """Cuando el vehículo ya se devolvió, la pantalla de pago explica que se cobran los cargos posteriores."""
+
+    def test_antes_de_la_entrega_se_paga_por_adelantado(self):
+        ingresar(self.client, self.empleado.nombre_usuario)
+        r = self.client.get(reverse("alquileres:registrar_pago", args=[self.contrato.pk]))
+        self.assertContains(r, "se paga por adelantado")
+        self.assertNotContains(r, "cargos posteriores a la devolución")
+
+    def test_despues_de_la_devolucion_cobra_los_cargos(self):
+        self.pagar()
+        self.entregar(self.v1)
+        self.entregar(self.v2)
+        self.recibir(self.v1, otros_cargos=Decimal("50000"), concepto_otros_cargos="Limpieza")
+        self.recibir(self.v2)
+        ingresar(self.client, self.empleado.nombre_usuario)
+        r = self.client.get(reverse("alquileres:registrar_pago", args=[self.contrato.pk]))
+        self.assertNotContains(r, "se paga por adelantado")
+        self.assertContains(r, "El cliente ya devolvió los vehículos")
+        self.assertContains(r, "cargos posteriores a la devolución")
+        self.assertContains(r, "Cargos a cobrar por la devolución")
+        self.assertContains(r, "Total cargos adicionales: <b>$50.000,00</b>")
