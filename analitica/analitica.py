@@ -22,7 +22,7 @@ Uso (desde la carpeta del proyecto, con la base levantada):
     python analitica/analitica.py                                  # últimos 12 meses
     python analitica/analitica.py --desde 2026-01-01 --hasta 2026-06-30
     python analitica/analitica.py --categoria "Camioneta 4x4" --salida informe/
-    python analitica/analitica.py --sqlite MiPrimerProyect/db.sqlite3   # base SQLite de prueba
+    python analitica/analitica.py --sqlite MiPrimerProyect/db.sqlite3   # base SQLite local
 
 Los datos de conexión por defecto son los de MiPrimerProyect/settings.py y se pueden
 cambiar con parámetros (--host, --puerto, --usuario, --clave, --base) o con las
@@ -511,7 +511,7 @@ def parametros(argv=None):
     p.add_argument("--usuario", default=os.environ.get("DB_USER", "root"))
     p.add_argument("--clave", default=os.environ.get("DB_PASSWORD", "admin"))
     p.add_argument("--base", default=os.environ.get("DB_NAME", "alquiler_autos_y_camionetas"))
-    p.add_argument("--sqlite", help="Usar un archivo SQLite en lugar de MySQL (pruebas)")
+    p.add_argument("--sqlite", help="Usar un archivo SQLite en lugar de MySQL (uso local)")
     args = p.parse_args(argv)
     if args.hasta < args.desde:
         p.error("--hasta no puede ser anterior a --desde")

@@ -1,6 +1,6 @@
 # Uso: python manage.py cargar_datos_analitica [--meses 12] [--semilla 7]
 #
-# Parcial N.º 2: carga un historial de prueba para los reportes consolidados (M2), las
+# Parcial N.º 2: carga un historial de ejemplo para los reportes consolidados (M2), las
 # alertas (M3) y el script de analítica (M1): clientes, más vehículos, y meses de
 # alquileres con sus pagos, entregas, recepciones (algunas con demora y recargo) y
 # mantenimientos con costo.
@@ -8,8 +8,8 @@
 # Los datos respetan las reglas del sistema (un vehículo no se alquila dos veces a la
 # vez, la entrega exige el saldo en cero, etc.) y dejan situaciones para las alertas:
 # un alquiler vencido sin devolver, alquileres por retirar con saldo y un vehículo
-# demorado en mantenimiento. Es carga de prueba: no pasa por el log de auditoría.
-# Solo se puede ejecutar una vez (los clientes de prueba tienen DNI 90000001 en adelante).
+# demorado en mantenimiento. Es carga de ejemplo: no pasa por el log de auditoría.
+# Solo se puede ejecutar una vez (los clientes de ejemplo tienen DNI 90000001 en adelante).
 import random
 from datetime import datetime, time, timedelta
 from decimal import Decimal
@@ -49,7 +49,7 @@ FALLAS = ["Ruido en el tren delantero", "Golpe en paragolpes trasero", "Testigo 
 
 
 class Command(BaseCommand):
-    help = "Carga un historial de alquileres, pagos y mantenimientos de prueba para reportes, alertas y analítica."
+    help = "Carga un historial de alquileres, pagos y mantenimientos de ejemplo para reportes, alertas y analítica."
 
     def add_arguments(self, parser):
         parser.add_argument("--meses", type=int, default=12, help="Meses de historial (por defecto 12)")
@@ -57,7 +57,7 @@ class Command(BaseCommand):
 
     def handle(self, *args, meses, semilla, **options):
         if Cliente.objects.filter(dni="90000001").exists():
-            raise CommandError("Los datos de prueba ya están cargados (existe el cliente DNI 90000001).")
+            raise CommandError("Los datos de ejemplo ya están cargados (existe el cliente DNI 90000001).")
         self.rnd = random.Random(semilla)
         call_command("cargar_datos_ejemplo", stdout=self.stdout)
         with transaction.atomic():
@@ -97,7 +97,7 @@ class Command(BaseCommand):
             clave = generar_clave_temporal()
             demo.set_clave(clave, debe_cambiar=True)
             demo.save()
-            self.stdout.write(f"Se creó el empleado de prueba {demo.nombre_usuario} (clave temporal {clave}).")
+            self.stdout.write(f"Se creó el empleado {demo.nombre_usuario} (clave temporal {clave}).")
             self.empleados = [demo]
         self.km = {v.pk: self.rnd.randint(8000, 45000) for v in self.vehiculos}
 
