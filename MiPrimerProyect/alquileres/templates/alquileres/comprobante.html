@@ -78,22 +78,10 @@
 		<tr><td colspan="4" class="num"><b>Total cargos adicionales</b></td><td class="num"><b>${{ contrato.total_recargos|floatformat:"2g" }}</b></td></tr></tbody>
 	</table>
 	{% endif %}
-	<h3>Pagos</h3>
-	{% if pagos %}
-	<table>
-		<thead><tr><th>Fecha</th><th>Concepto</th><th>Medio</th><th>Referencia</th><th class="num">Importe</th></tr></thead>
-		<tbody>{% for p in pagos %}<tr><td>{{ p.fecha_pago|date:"d/m/Y H:i" }}</td><td>{{ p.concepto|default:"—" }}</td><td>{{ p.get_medio_pago_display }}</td><td>{% if p.datos_tarjeta %}Tarjeta **** {{ p.datos_tarjeta }}{% elif p.comprobante_bancario %}Comp. {{ p.comprobante_bancario }}{% else %}—{% endif %}</td><td class="num">${{ p.importe|floatformat:"2g" }}</td></tr>{% endfor %}</tbody>
-	</table>
-	{% else %}<p>Sin pagos registrados.</p>{% endif %}
-	<table class="totales">
-		<tr><td>Alquiler</td><td class="num">${{ contrato.monto_total|floatformat:"2g" }}</td></tr>
-		{% if cargos %}<tr><td>Cargos adicionales</td><td class="num">${{ contrato.total_recargos|floatformat:"2g" }}</td></tr>{% endif %}
-		<tr><td>Total a pagar</td><td class="num">${{ contrato.total_a_pagar|floatformat:"2g" }}</td></tr>
-		<tr><td>Pagado</td><td class="num">${{ contrato.total_pagado|floatformat:"2g" }}</td></tr>
-		<tr class="total"><td>Saldo</td><td class="num">${{ contrato.saldo|floatformat:"2g" }}</td></tr>
-	</table>
+	{% if cargos %}<table class="totales">
+		<tr class="total"><td>Total final</td><td class="num">${{ contrato.total_a_pagar|floatformat:"2g" }}</td></tr>
+	</table>{% endif %}
 	{% endif %}
-	{% if contrato.condiciones %}<p><b>Observaciones:</b> {{ contrato.condiciones }}</p>{% endif %}
 	{% if contrato.estado == "ANULADO" %}
 	<div class="nota">Anulado el {{ contrato.fecha_anulacion|date:"d/m/Y H:i" }} por {{ contrato.id_empleado_anulacion.nombre_usuario }}. Motivo: {{ contrato.motivo_anulacion }}</div>
 	{% endif %}
