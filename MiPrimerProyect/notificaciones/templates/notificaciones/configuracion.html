@@ -5,7 +5,7 @@
 	<div>
 		<p class="eyebrow">Alertas / Configuración</p>
 		<h1>Parámetros de las reglas</h1>
-		<p class="muted">Los umbrales de cada regla se guardan en la tabla <code>configuracion</code>. Última evaluación diaria: {{ ultima|default:"nunca" }}.</p>
+		<p class="muted">Última evaluación: {{ ultima|default:"nunca" }}.</p>
 	</div>
 	<div class="actions">
 		<form method="post" action="{% url 'notificaciones:evaluar' %}">{% csrf_token %}<button class="button" type="submit">Evaluar reglas ahora</button></form>

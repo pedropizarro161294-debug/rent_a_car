@@ -24,7 +24,7 @@ from django.utils import timezone
 
 from alquileres.servicios import (
     reabrir_finalizados_con_saldo,
-    calcular_cargo_combustible, calcular_importes, calcular_recargo_demora, litros, pesos, precio_litro_combustible,
+    calcular_cargo_combustible, calcular_importes, calcular_recargo_demora, pesos, precio_litro_combustible,
     redondear, ultimo_kilometraje,
 )
 from mantenimiento.servicios import concepto_por_defecto
@@ -186,13 +186,11 @@ class Command(BaseCommand):
         conceptos = []
         if importe_demora:
             conceptos.append(self.cargo(
-                recepcion, "DEMORA", f"Recargo por {demora} día{'s' if demora != 1 else ''} de demora ({vehiculo.patente})",
+                recepcion, "DEMORA", "Recargo por demora",
                 demora, calcular_recargo_demora(detalle.tarifa_diaria, 1), importe_demora).concepto)
         if combustible:
             conceptos.append(self.cargo(
-                recepcion, "COMBUSTIBLE",
-                f"Cargo por combustible: {litros(faltan)} L faltantes (entregado lleno, devuelto {recepcion.get_nivel_combustible_display().lower()}) "
-                f"a ${pesos(self.precio)}/L ({vehiculo.patente})", faltan, self.precio, combustible).concepto)
+                recepcion, "COMBUSTIBLE", "Cargo por combustible", faltan, self.precio, combustible).concepto)
         return recepcion, conceptos
 
     def finalizar_mantenimiento(self, mantenimiento, dia, descripcion, costo, motivo, cobrar):
@@ -208,7 +206,7 @@ class Command(BaseCommand):
             contrato = mantenimiento.id_recepcion.id_contrato
             detalle += f" (cobrado al cliente en el contrato {contrato.numero_contrato})"
             cargo = self.cargo(
-                mantenimiento.id_recepcion, "MANTENIMIENTO", f"{motivo} ({mantenimiento.id_vehiculo.patente})", 1,
+                mantenimiento.id_recepcion, "MANTENIMIENTO", motivo, 1,
                 Decimal(costo), Decimal(costo), mantenimiento=mantenimiento, cuando=mantenimiento.fecha_finalizacion,
             )
         HistorialMantenimiento.objects.create(

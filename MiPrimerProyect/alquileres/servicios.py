@@ -188,19 +188,15 @@ def anular_alquiler(contrato, *, motivo, usuario):
 
 # ---------------------------------------------------------------- Pagos
 def concepto_sugerido(contrato):
-    """Qué se está pagando según lo que todavía no está cubierto: primero el alquiler y
-    después los cargos extra en el orden en que se generaron, con su concepto.
-    Ej.: "Cargo por combustible: 25 L faltantes + Pago por luz de giro quemada"."""
+    """Qué se está pagando: "Alquiler A-00000009", "Cargos adicionales" o los dos.
+    El detalle de cada cargo ya figura en la tabla de cargos adicionales."""
     pagado = Decimal(contrato.total_pagado())
     partes = []
     if pagado < contrato.monto_total:
         partes.append(f"Alquiler {contrato.numero_contrato}")
-    cubierto = Decimal(contrato.monto_total)
-    for cargo in contrato.cargos.all():
-        cubierto += cargo.importe
-        if cubierto > pagado:
-            partes.append(cargo.concepto)
-    return (" + ".join(partes) or f"Alquiler {contrato.numero_contrato}")[:255]
+    if Decimal(contrato.total_a_pagar()) > max(pagado, Decimal(contrato.monto_total)):
+        partes.append("cargos adicionales" if partes else "Cargos adicionales")
+    return " + ".join(partes) or f"Alquiler {contrato.numero_contrato}"
 
 
 def registrar_pago(contrato, *, importe, medio_pago, datos_tarjeta, comprobante_bancario, usuario, concepto=""):
@@ -405,22 +401,19 @@ def registrar_recepcion(
             importe_combustible=importe_combustible,
             importe_recargo=recargo,
         )
-        # Cada cargo queda con su concepto: así aparece en el detalle, el comprobante y los reportes.
+        # Cada cargo queda con un concepto corto; los días, litros y precios van en cantidad y precio unitario.
         if recargo_demora > 0:
             _agregar_cargo(
-                recepcion, "DEMORA", f"Recargo por {dias_demora} día{'s' if dias_demora != 1 else ''} de demora ({vehiculo.patente})",
+                recepcion, "DEMORA", "Recargo por demora",
                 dias_demora, calcular_recargo_demora(detalle.tarifa_diaria, 1), recargo_demora, usuario,
             )
         if importe_combustible > 0:
             _agregar_cargo(
-                recepcion, "COMBUSTIBLE",
-                f"Cargo por combustible: {litros(litros_faltantes)} L faltantes "
-                f"(entregado {entrega.get_nivel_combustible_display().lower()}, devuelto {recepcion.get_nivel_combustible_display().lower()}) "
-                f"a ${pesos(precio_litro)}/L ({vehiculo.patente})",
+                recepcion, "COMBUSTIBLE", "Cargo por combustible",
                 litros_faltantes, precio_litro, importe_combustible, usuario,
             )
         if otros_cargos > 0:
-            _agregar_cargo(recepcion, "OTRO", f"{concepto_otros_cargos} ({vehiculo.patente})", 1, otros_cargos, otros_cargos, usuario)
+            _agregar_cargo(recepcion, "OTRO", concepto_otros_cargos, 1, otros_cargos, otros_cargos, usuario)
 
         if requiere_mantenimiento:
             registrar_mantenimiento(

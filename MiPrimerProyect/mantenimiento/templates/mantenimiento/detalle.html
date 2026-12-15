@@ -31,7 +31,7 @@
 {% if m.estado == "PENDIENTE" %}
 <h2 class="section-title">Finalizar mantenimiento</h2>
 <section class="form-panel">
-	<p class="notice">Al finalizarlo, queda en el historial del vehículo y el vehículo vuelve a estar disponible para alquilar (si no tiene otro mantenimiento pendiente).</p>
+	<p class="notice">Al finalizarlo, el vehículo vuelve a estar disponible.</p>
 	<form method="post" novalidate>
 		{% csrf_token %}
 		{% if form.non_field_errors %}<div class="form-errors">{{ form.non_field_errors }}</div>{% endif %}
