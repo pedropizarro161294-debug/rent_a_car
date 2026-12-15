@@ -6,6 +6,7 @@ from django.shortcuts import render
 from django.utils import timezone
 
 from miprimerapp.models import CargoContrato, ContratoAlquiler, DetalleContrato, Mantenimiento, Pago, Vehiculo
+from alquileres.servicios import anotar_saldo
 from miprimerapp.fechas import entre_fechas
 from usuarios.seguridad import permiso_requerido
 
@@ -31,8 +32,11 @@ def tablero(request):
     contratos = ContratoAlquiler.objects.filter(**entre_fechas("fecha_contrato", desde, hasta))
     validos = contratos.exclude(estado="ANULADO")
     alquileres = validos.aggregate(cantidad=Count("pk"), total=Sum("monto_total"))
-    # Cargos adicionales del período (demora, combustible, mantenimiento cobrado, otros).
-    cargos = CargoContrato.objects.filter(**entre_fechas("fecha_cargo", desde, hasta)).exclude(id_contrato__estado="ANULADO")
+    # Los tres importes se calculan sobre los MISMOS alquileres (los registrados en el período,
+    # sin anulados), así siempre se cumple: Facturado − Cobrado = Falta cobrar.
+    #   Facturado = alquiler + sus cargos extra (demora, combustible, mantenimiento cobrado)
+    #   Cobrado   = pagos registrados de esos alquileres (aunque se hayan pagado después)
+    cargos = CargoContrato.objects.filter(id_contrato__in=validos)
     recargos = cargos.aggregate(total=Sum("importe"))["total"] or 0
     nombres_cargo = dict(CargoContrato.TIPO_CARGO)
     cargos_por_tipo = _barras([
@@ -43,7 +47,7 @@ def tablero(request):
         (texto, contratos.filter(estado=valor).count(), "") for valor, texto in ContratoAlquiler.ESTADO_CONTRATO
     ])
 
-    pagos = Pago.objects.filter(estado="REGISTRADO", **entre_fechas("fecha_pago", desde, hasta))
+    pagos = Pago.objects.filter(estado="REGISTRADO", id_contrato__in=validos)
     medios = dict(Pago.MEDIO_PAGO)
     cobros = _barras([
         (medios.get(c["medio_pago"], c["medio_pago"]), c["total"], f"{c['cantidad']} pago{'s' if c['cantidad'] != 1 else ''}")
@@ -63,14 +67,13 @@ def tablero(request):
         .order_by("-total")[:5]
     )
 
-    # Saldos pendientes de cualquier fecha: lo que falta cobrar hoy (se muestran los 5 mayores).
-    con_saldo = []
-    for contrato in ContratoAlquiler.objects.exclude(estado="ANULADO").select_related("id_cliente"):
-        saldo = contrato.saldo()
-        if saldo > 0:
-            con_saldo.append((contrato, saldo))
-    con_saldo.sort(key=lambda x: x[1], reverse=True)
-    total_pendiente = sum((s for _, s in con_saldo), 0)
+    # Alquileres del período que todavía deben algo (se muestran los 5 mayores).
+    con_saldo = [
+        (c, c.saldo_a_cobrar)
+        for c in anotar_saldo(validos).filter(saldo_a_cobrar__gt=0).select_related("id_cliente").order_by("-saldo_a_cobrar")
+    ]
+    facturado = (alquileres["total"] or 0) + recargos
+    total_pendiente = facturado - total_cobrado
 
     flota = _barras([
         (texto, Vehiculo.objects.filter(estado="ACTIVO", estado_operativo=valor).count(), "")
@@ -95,7 +98,7 @@ def tablero(request):
             "alquileres": alquileres,
             "recargos": recargos,
             "cargos_por_tipo": cargos_por_tipo,
-            "facturado": (alquileres["total"] or 0) + recargos,
+            "facturado": facturado,
             "por_estado": por_estado,
             "cobros": cobros,
             "total_cobrado": total_cobrado,

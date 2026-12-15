@@ -79,6 +79,11 @@ class ConsolidadosTests(BaseAlquiler):
         r = self.client.get(reverse("reportes:tablero"), {"fecha_desde": self.desde.isoformat(), "fecha_hasta": self.hasta.isoformat()})
         self.assertContains(r, "Falta cobrar")
         self.assertContains(r, "$5.000")  # cargo de 5.000 impago
+        # Los tres números cierran: Facturado − Cobrado = Falta cobrar.
+        self.assertEqual(r.context["facturado"], Decimal("53400.00"))
+        self.assertEqual(r.context["total_cobrado"], Decimal("48400.00"))
+        self.assertEqual(r.context["total_pendiente"], Decimal("5000.00"))
+        self.assertEqual(r.context["cantidad_con_saldo"], 1)
         self.assertContains(r, 'class="barras"')
         self.assertContains(r, "López, Ana")
 
