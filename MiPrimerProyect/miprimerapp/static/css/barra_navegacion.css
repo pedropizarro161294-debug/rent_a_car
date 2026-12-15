@@ -1,0 +1,152 @@
+/* Barra de navegación: mismo ancho que el contenido de la página.
+   Fila 1: marca a la izquierda, avisos y usuario a la derecha.
+   Fila 2: el menú, repartido a lo ancho. */
+
+.topbar .topbar-inner {
+    width: 95%;
+    min-height: 0;
+    margin: 0 auto;
+    padding: 0;
+    display: block;
+}
+
+.topbar .topbar-fila {
+    min-height: 64px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 24px;
+}
+
+.topbar .brand {
+    gap: 14px;
+}
+
+.topbar-usuario {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 13.5px;
+}
+
+.topbar-usuario a {
+    min-height: 36px;
+    padding: 0 14px;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    border: 1px solid rgba(255, 255, 255, .12);
+    border-radius: 8px;
+    color: #d4dfd8;
+    text-decoration: none;
+    white-space: nowrap;
+    transition: background-color .16s ease, color .16s ease;
+}
+
+.topbar-usuario a:hover,
+.topbar-usuario a[aria-current="page"] {
+    background: rgba(255, 255, 255, .11);
+    color: #fff;
+}
+
+.topbar-usuario .contador {
+    min-width: 20px;
+    height: 20px;
+    padding: 0 6px;
+    display: inline-grid;
+    place-items: center;
+    border-radius: 99px;
+    background: #e5533d;
+    color: #fff;
+    font-size: 12px;
+    font-weight: 800;
+    line-height: 1;
+}
+
+.topbar-nombre {
+    padding-left: 12px;
+    border-left: 1px solid rgba(255, 255, 255, .14);
+    color: #b8c8bf;
+    white-space: nowrap;
+}
+
+.topbar-rol {
+    margin-left: 6px;
+    padding: 2px 9px;
+    border-radius: 99px;
+    background: var(--lime);
+    color: var(--ink);
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.topbar .menu-principal {
+    width: 100%;
+    max-width: none;
+    margin: 0;
+    padding: 8px 0 10px;
+    display: flex;
+    flex-wrap: nowrap;
+    justify-content: space-between;
+    gap: 6px;
+    border-top: 1px solid rgba(255, 255, 255, .08);
+    overflow-x: auto;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(255, 255, 255, .24) transparent;
+}
+
+.topbar .menu-principal a {
+    flex: 1 1 auto;
+    min-height: 40px;
+    margin: 0;
+    padding: 0 16px;
+    font-size: 14px;
+    white-space: nowrap;
+}
+
+@media (max-width: 960px) {
+    .topbar .topbar-inner {
+        padding: 0;
+    }
+
+    .topbar .menu-principal {
+        justify-content: flex-start;
+    }
+
+    .topbar .menu-principal a {
+        flex: 0 0 auto;
+        padding: 0 12px;
+        font-size: 13.5px;
+    }
+}
+
+@media (max-width: 720px) {
+    .topbar .topbar-fila {
+        min-height: 56px;
+        gap: 12px;
+    }
+
+    .topbar-nombre {
+        padding-left: 0;
+        border-left: 0;
+        font-size: 0;
+    }
+
+    .topbar-rol {
+        margin-left: 0;
+    }
+
+    .topbar-usuario a {
+        padding: 0 10px;
+    }
+}
+
+@media (max-width: 480px) {
+    .topbar .brand > span:last-child {
+        display: none;
+    }
+
+    .topbar-usuario {
+        gap: 6px;
+    }
+}
