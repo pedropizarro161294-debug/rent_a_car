@@ -12,6 +12,23 @@ from miprimerapp.models import Empleado
 CLAVE_SESION = "usuario_dni"
 
 
+# Primera pantalla de cada rol, en orden: la primera a la que tenga acceso.
+PAGINAS_INICIALES = [
+    ("empleados.ver", "empleados:panel"),
+    ("mantenimiento.gestionar", "mantenimiento:consulta"),
+    ("alquileres.consultar", "alquileres:consulta"),
+]
+
+
+def pagina_inicial(usuario):
+    """Adónde va cada usuario al entrar, según su perfil (el taller va a Mantenimiento)."""
+    permisos = usuario.permisos() if usuario else set()
+    for permiso, destino in PAGINAS_INICIALES:
+        if permiso in permisos:
+            return destino
+    return "notificaciones:bandeja"
+
+
 def generar_clave_temporal(largo=10):
     caracteres = string.ascii_letters + string.digits
     return "".join(secrets.choice(caracteres) for _ in range(largo))

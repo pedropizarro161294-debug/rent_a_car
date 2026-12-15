@@ -1,10 +1,12 @@
 # Perfil Mantenimiento: el encargado del taller. Registra y finaliza los
-# mantenimientos y recibe el aviso cuando un vehículo entra al taller.
+# mantenimientos, consulta los alquileres y recibe el aviso cuando un vehículo
+# entra al taller. Al entrar al sistema va directo a Mantenimiento.
 from django.db import migrations
 
 NOMBRE = "Mantenimiento"
 DESCRIPCION = "Encargado del taller: registra y finaliza mantenimientos y recibe sus avisos"
-PERMISOS = ["empleados.ver", "mantenimiento.gestionar"]
+# Ve los alquileres (para saber de qué devolución viene una falla) pero no los modifica.
+PERMISOS = ["mantenimiento.gestionar", "alquileres.consultar"]
 
 
 def cargar(apps, schema_editor):

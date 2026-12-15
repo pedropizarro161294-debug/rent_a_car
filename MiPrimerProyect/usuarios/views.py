@@ -2,7 +2,7 @@ from django.contrib import messages
 from django.shortcuts import redirect, render
 
 from .forms import CambiarClaveForm, LoginForm, RestablecerClaveForm
-from .seguridad import CLAVE_SESION, generar_clave_temporal, permiso_requerido
+from .seguridad import CLAVE_SESION, generar_clave_temporal, pagina_inicial, permiso_requerido
 from auditoria.servicios import instantanea, registrar
 from miprimerapp.models import Empleado
 
@@ -21,13 +21,19 @@ def login_view(request):
             if u.debe_cambiar_clave:
                 messages.warning(request, "Antes de seguir, cambiá tu clave temporal.")
                 return redirect("cambiar_clave")
-            return redirect(request.GET.get("next") or "empleados:panel")
+            return redirect(request.GET.get("next") or pagina_inicial(u))
     return render(request, "usuarios/login.html", {"form": form})
 
 
 def logout_view(request):
     request.session.flush()
     return redirect("login")
+
+
+@permiso_requerido()
+def portada(request):
+    """Logo del sistema: lleva a la primera pantalla del rol del usuario."""
+    return redirect(pagina_inicial(request.usuario))
 
 
 @permiso_requerido()
@@ -44,7 +50,7 @@ def cambiar_clave(request):
         request.usuario.save()
         registrar(request.usuario, request.usuario, antes, "MODIFICACION", "Cambio de clave propia")
         messages.success(request, "Listo, ya cambiaste tu clave.")
-        return redirect("empleados:panel")
+        return redirect(pagina_inicial(request.usuario))
     return render(request, "usuarios/cambiar_clave.html", {"form": form})
 
 

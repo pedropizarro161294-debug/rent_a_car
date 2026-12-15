@@ -97,3 +97,21 @@ class CuentasEmpleadoTests(TestCase):
         self.assertNotContains(respuesta, "30000004@mail.com")
         self.assertRedirects(cliente.get(reverse("empleados:alta")), reverse("inicio"))
         self.assertEqual(cliente.get("/usuarios/").status_code, 404)
+
+
+class PerfilMantenimientoTests(TestCase):
+    """El encargado del taller entra directo a Mantenimiento y no ve lo que no le corresponde."""
+
+    def setUp(self):
+        self.taller = crear_usuario(27333444, "Ríos", "Carlos", "Mantenimiento")
+        self.respuesta = ingresar(self.client, self.taller.nombre_usuario)
+
+    def test_entra_directo_a_mantenimiento(self):
+        self.assertRedirects(self.respuesta, reverse("mantenimiento:consulta"))
+        self.assertRedirects(self.client.get(reverse("portada")), reverse("mantenimiento:consulta"))
+
+    def test_permisos_del_taller(self):
+        self.assertEqual(self.taller.permisos(), {"mantenimiento.gestionar", "alquileres.consultar"})
+        self.assertEqual(self.client.get(reverse("alquileres:consulta")).status_code, 200)
+        for nombre in ("empleados:panel", "alquileres:registrar", "reportes:tablero", "auditoria:consulta"):
+            self.assertRedirects(self.client.get(reverse(nombre)), reverse("inicio"), msg_prefix=nombre)

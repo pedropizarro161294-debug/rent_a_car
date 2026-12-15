@@ -11,7 +11,7 @@
 <body class="{% block body_class %}{% endblock %}">
     <header class="topbar">
         <div class="topbar-inner">
-            <a class="brand" href="{% url 'empleados:panel' %}"><span class="brand-mark">RN</span><span>Rent a Car <span class="brand-caption">Alquiler de autos y camionetas 4x4</span></span></a>
+            <a class="brand" href="{% url 'portada' %}"><span class="brand-mark">RN</span><span>Rent a Car <span class="brand-caption">Alquiler de autos y camionetas 4x4</span></span></a>
             {% if usuario_logueado and not usuario_logueado.debe_cambiar_clave %}
             <nav class="menu-principal" aria-label="Navegación principal">
             {% if "alquileres.consultar" in permisos %}<a href="{% url 'alquileres:consulta' %}" {% if request.resolver_match.app_name == 'alquileres' and request.resolver_match.url_name in 'consulta registrar detalle anular registrar_pago anular_pago entregar recibir' %}aria-current="page"{% endif %}>Alquileres</a>{% endif %}
