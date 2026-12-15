@@ -190,14 +190,17 @@ from django.views.decorators.http import require_POST  # noqa: E402
 
 CARPETA_ANALITICA = Path(settings.BASE_DIR).parent / "analitica"
 GRAFICOS = [
-    ("5_dashboard_ejecutivo.png", "Tablero general", "Indicadores y gráficos combinados con GridSpec."),
-    ("1_barras_alquileres_por_categoria.png", "Alquileres por mes y categoría", "Barras agrupadas."),
-    ("2_donut_medios_de_pago.png", "Cobros por medio de pago", "Gráfico de dona."),
-    ("3_lineas_facturacion_vs_objetivo.png", "Facturación mensual vs. objetivo", "Líneas con tendencia y media móvil."),
-    ("4_heatmap_dia_hora.png", "Alquileres por día y hora", "Mapa de calor."),
-    ("6_barras_cargos_adicionales.png", "Cargos adicionales por mes", "Demora, combustible faltante y mantenimiento cobrado al cliente (barras apiladas)."),
-    ("7_mantenimiento_por_motivo.png", "Pagos de mantenimiento por motivo", "En qué se gasta y quién lo paga: empresa o cliente."),
+    # Principales (se ven de entrada, de a dos).
+    ("3_lineas_facturacion_vs_objetivo.png", "Facturación mensual"),
+    ("1_barras_alquileres_por_categoria.png", "Alquileres por categoría"),
+    ("2_donut_medios_de_pago.png", "Cobros por medio de pago"),
+    ("6_barras_cargos_adicionales.png", "Cargos extra por mes"),
+    # Más gráficos (desplegable).
+    ("5_dashboard_ejecutivo.png", "Tablero general"),
+    ("4_heatmap_dia_hora.png", "Alquileres por día y hora"),
+    ("7_mantenimiento_por_motivo.png", "Mantenimiento por motivo"),
 ]
+PRINCIPALES = 4
 
 
 def _argumentos_conexion():
@@ -216,13 +219,12 @@ def graficos(request):
     form = RentabilidadForm()  # desde / hasta / categoría para regenerar
     carpeta = CARPETA_ANALITICA / "graficos"
     lista = []
-    for archivo, titulo, detalle in GRAFICOS:
+    for orden, (archivo, titulo) in enumerate(GRAFICOS):
         ruta = carpeta / archivo
         if ruta.exists():
             lista.append({
-                "archivo": archivo, "titulo": titulo, "detalle": detalle, "version": int(ruta.stat().st_mtime),
-                # Los gráficos 1 a 4 ya están dentro del tablero (5): se muestran aparte solo a pedido.
-                "en_tablero": archivo[0] in "1234",
+                "archivo": archivo, "titulo": titulo, "version": int(ruta.stat().st_mtime),
+                "principal": orden < PRINCIPALES,
             })
     generado = max((carpeta / g["archivo"]).stat().st_mtime for g in lista) if lista else None
     return render(request, "reportes/graficos.html", {

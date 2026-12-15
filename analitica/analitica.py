@@ -57,11 +57,11 @@ MESES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "
 
 plt.rcParams.update({
     "font.family": "DejaVu Sans",
-    "font.size": 10,
+    "font.size": 12,
     "axes.edgecolor": GRILLA,
     "axes.labelcolor": TINTA_SUAVE,
     "axes.titleweight": "bold",
-    "axes.titlesize": 13,
+    "axes.titlesize": 15,
     "axes.titlelocation": "left",
     "axes.spines.top": False,
     "axes.spines.right": False,
@@ -258,14 +258,7 @@ def g1_barras_categoria(t, desde, hasta, ax, todas_las_categorias, compacto=Fals
     ax.set_ylabel("Alquileres registrados")
     ax.set_ylim(top=tabla.to_numpy().max() * 1.18 if tabla.size else 1)
     ax.legend(ncol=n, loc="upper left")
-    if not compacto:
-        total = tabla.sum()
-        lider = total.idxmax() if len(total) else "-"
-        ax.set_title("1. Alquileres por mes y categoría de vehículo", pad=26)
-        ax.text(0, 1.03, f"{int(total.sum())} alquileres en el período · categoría con más alquileres: {lider}",
-                transform=ax.transAxes, color=TINTA_SUAVE)
-    else:
-        ax.set_title("Alquileres por mes y categoría")
+    ax.set_title("Alquileres por mes y categoría")
     return tabla
 
 
@@ -289,12 +282,15 @@ def g2_donut_medios(t, ax, compacto=False):
         x, y = np.cos(angulo), np.sin(angulo)
         texto = f"{nombres[medio]}\n{pct:.1f} %".replace(".", ",") if compacto else f"{nombres[medio]}\n{pct:.1f} % · {millones(valor)}".replace(".", ",", 1)
         ax.annotate(texto, xy=(0.81 * x, 0.81 * y), xytext=(1.25 * x, 1.18 * y), ha="center", va="center",
-                    color=TINTA, fontsize=9 if compacto else 10,
+                    color=TINTA, fontsize=9 if compacto else 13,
                     arrowprops={"arrowstyle": "-", "color": TINTA_SUAVE, "linewidth": 0.8})
     ax.text(0, 0.06, millones(total), ha="center", va="center", fontsize=13 if compacto else 17, fontweight="bold", color=TINTA)
     ax.text(0, -0.16, "cobrado", ha="center", va="center", color=TINTA_SUAVE)
     ax.set_aspect("equal")
-    ax.set_title("Cobros por medio de pago" if compacto else "2. Participación de cada medio de pago en lo cobrado")
+    if not compacto:  # caja apaisada, del mismo tamaño que los otros gráficos
+        ax.set_xlim(-2.3, 2.3)
+        ax.set_ylim(-1.3, 1.3)
+    ax.set_title("Cobros por medio de pago")
     return por_medio
 
 
@@ -332,15 +328,8 @@ def g3_lineas_objetivo(serie, objetivo, ax, hasta, compacto=False):
     eje_meses(ax, serie.index)
     ax.yaxis.set_major_formatter(FuncFormatter(millones))
     ax.set_ylim(bottom=0)
-    ax.legend(loc="lower left", ncol=3 if not compacto else 2, fontsize=8.5 if compacto else 9)
-    if compacto:
-        ax.set_title("Facturación mensual vs. objetivo")
-    else:
-        ax.set_title("3. Facturación mensual vs. objetivo", pad=26)
-        if objetivo:
-            cumplidos = int((y_cerrados >= objetivo).sum())
-            ax.text(0, 1.03, f"Se cumplió el objetivo en {cumplidos} de {len(y_cerrados)} meses cerrados · "
-                    f"promedio mensual {millones(np.mean(y_cerrados))}", transform=ax.transAxes, color=TINTA_SUAVE)
+    ax.legend(loc="lower left", ncol=3 if not compacto else 2, fontsize=8.5 if compacto else 10)
+    ax.set_title("Facturación mensual vs. objetivo")
 
 
 def g4_heatmap(t, ax, fig=None, compacto=False):
@@ -370,17 +359,12 @@ def g4_heatmap(t, ax, fig=None, compacto=False):
         barra = (fig or plt.gcf()).colorbar(imagen, ax=ax, fraction=0.03, pad=0.02)
         barra.set_label("Alquileres registrados")
         barra.outline.set_visible(False)
-        i, j = np.unravel_index(np.argmax(valores), valores.shape)
-        ax.set_title("4. Alquileres registrados por día de la semana y hora", pad=26)
-        ax.text(0, 1.03, f"Pico: {DIAS_SEMANA[i].lower()} a las {horas[j]} h · {int(valores[i, j])} alquileres",
-                transform=ax.transAxes, color=TINTA_SUAVE)
-    else:
-        ax.set_title("Alquileres por día y hora")
+    ax.set_title("Alquileres por día y hora")
     return matriz
 
 
 TIPOS_CARGO = [("DEMORA", "Recargo por demora"), ("COMBUSTIBLE", "Combustible faltante"),
-               ("MANTENIMIENTO", "Mantenimiento cobrado al cliente"), ("OTRO", "Otros cargos")]
+               ("MANTENIMIENTO", "Daños cobrados"), ("OTRO", "Otros cargos")]
 
 
 def g6_cargos_adicionales(t, desde, hasta, ax):
@@ -404,12 +388,7 @@ def g6_cargos_adicionales(t, desde, hasta, ax):
     ax.set_ylabel("Pesos")
     ax.set_ylim(top=base.max() * 1.2 if base.max() else 1)
     ax.legend(ncol=4, loc="upper left")
-    combustible = c[c.tipo_cargo == "COMBUSTIBLE"]
-    ax.set_title("6. Cargos adicionales por mes y concepto", pad=26)
-    litros = f"{combustible.cantidad.sum():,.1f}".replace(",", "X").replace(".", ",").replace("X", ".")
-    subtitulo = (f"Total {pesos(c.importe_recargo.sum())} · combustible: {litros} L faltantes = "
-                 f"{pesos(combustible.importe_recargo.sum())} · demora: {pesos(c.loc[c.tipo_cargo == 'DEMORA', 'importe_recargo'].sum())}")
-    ax.text(0, 1.03, subtitulo.replace("$", r"\$"), transform=ax.transAxes, color=TINTA_SUAVE)
+    ax.set_title("Cargos extra por mes")
     return tabla
 
 
@@ -449,9 +428,7 @@ def g7_mantenimiento_por_motivo(t, todos_los_cargos, ax, maximo=10):
         ax.text(total, yi, f"  {pesos(total)}", va="center", color=TINTA, fontsize=9)
     ax.set_xlim(right=tabla.costo.max() * 1.22)
     ax.legend(loc="lower right")
-    ax.set_title("7. Pagos de mantenimiento por motivo", pad=26)
-    subtitulo = f"{len(m)} pagos · costo {pesos(m.costo.sum())} · cobrado a clientes {pesos(m.cliente.sum())}"
-    ax.text(0, 1.03, subtitulo.replace("$", r"\$"), transform=ax.transAxes, color=TINTA_SUAVE)
+    ax.set_title("Mantenimiento por motivo")
     return tabla
 
 
@@ -537,15 +514,15 @@ def main(argv=None):
     indicadores = kpis(t, args.desde, args.hasta)
     rutas = []
 
-    fig, ax = plt.subplots(figsize=(12, 5.2))
+    fig, ax = plt.subplots(figsize=(10, 5.6))
     g1_barras_categoria(t, args.desde, args.hasta, ax, todas_las_categorias)
     rutas.append(guardar(fig, args.salida, "1_barras_alquileres_por_categoria.png"))
 
-    fig, ax = plt.subplots(figsize=(8, 6.2))
+    fig, ax = plt.subplots(figsize=(10, 5.6))
     g2_donut_medios(t, ax)
     rutas.append(guardar(fig, args.salida, "2_donut_medios_de_pago.png"))
 
-    fig, ax = plt.subplots(figsize=(12, 5.4))
+    fig, ax = plt.subplots(figsize=(10, 5.6))
     g3_lineas_objetivo(serie, t["objetivo"], ax, args.hasta)
     rutas.append(guardar(fig, args.salida, "3_lineas_facturacion_vs_objetivo.png"))
 
@@ -555,7 +532,7 @@ def main(argv=None):
 
     rutas.append(g5_dashboard(t, serie, indicadores, args.desde, args.hasta, todas_las_categorias, args.salida))
 
-    fig, ax = plt.subplots(figsize=(12, 5.2))
+    fig, ax = plt.subplots(figsize=(10, 5.6))
     g6_cargos_adicionales(t, args.desde, args.hasta, ax)
     rutas.append(guardar(fig, args.salida, "6_barras_cargos_adicionales.png"))
 
