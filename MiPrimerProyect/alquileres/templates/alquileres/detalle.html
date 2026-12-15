@@ -28,7 +28,7 @@
 		<div><span>Total a pagar</span><strong>${{ contrato.total_a_pagar|floatformat:"2g" }}</strong>{% if contrato.total_recargos %}Incluye recargos por ${{ contrato.total_recargos|floatformat:"2g" }}{% endif %}</div>
 		<div><span>Pagado</span><strong>${{ contrato.total_pagado|floatformat:"2g" }}</strong></div>
 		<div><span>Saldo</span><strong>${{ contrato.saldo|floatformat:"2g" }}</strong>{% if contrato.saldo > 0 and contrato.estado == "CONFIRMADO" %}Se paga antes de la entrega{% endif %}</div>
-		<div><span>Siguiente paso</span><strong>{% if contrato.estado == "CONFIRMADO" %}{% if contrato.saldo > 0 %}Cobrar{% else %}Entregar vehículos{% endif %}{% elif contrato.estado == "EN_CURSO" %}Recibir vehículos{% elif contrato.saldo > 0 %}Cobrar recargos{% else %}Ninguno{% endif %}</strong></div>
+		<div><span>Siguiente paso</span><strong>{% if contrato.estado == "CONFIRMADO" %}{% if contrato.saldo > 0 %}Cobrar{% else %}Entregar vehículos{% endif %}{% elif contrato.estado == "EN_CURSO" %}{% if contrato.todos_recibidos %}Cobrar saldo para finalizar{% else %}Recibir vehículos{% endif %}{% elif contrato.saldo > 0 %}Cobrar recargos{% else %}Ninguno{% endif %}</strong></div>
 	</div>
 	{% endif %}
 	{% if contrato.condiciones %}<p class="section-title"><b>Observaciones:</b> {{ contrato.condiciones }}</p>{% endif %}

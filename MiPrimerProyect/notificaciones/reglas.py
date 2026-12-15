@@ -104,6 +104,8 @@ def regla_alquiler_vencido(hoy):
     limite = hoy - timedelta(days=tolerancia)
     creadas = []
     for contrato in ContratoAlquiler.objects.filter(estado="EN_CURSO", fecha_fin__lt=limite).select_related("id_cliente"):
+        if contrato.todos_recibidos():
+            continue  # ya devolvió todo; solo le falta pagar
         demora = (hoy - contrato.fecha_fin).days
         cliente = contrato.id_cliente
         mensaje = (

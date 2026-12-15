@@ -11,7 +11,7 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.utils import timezone
 
-from alquileres.servicios import cambiar_estado_operativo, pesos, redondear
+from alquileres.servicios import actualizar_finalizacion, cambiar_estado_operativo, pesos, redondear
 from auditoria.servicios import instantanea, registrar
 from miprimerapp.models import CargoContrato, HistorialMantenimiento, Mantenimiento, Vehiculo
 
@@ -101,6 +101,8 @@ def finalizar_mantenimiento(mantenimiento, *, descripcion, costo, usuario, conce
                 precio_unitario=costo,
                 importe=costo,
             )
+            # Si el alquiler ya estaba finalizado, vuelve a "en curso" hasta que el cliente pague.
+            actualizar_finalizacion(contrato, usuario)
         HistorialMantenimiento.objects.create(
             id_vehiculo=mantenimiento.id_vehiculo,
             id_mantenimiento=mantenimiento,
