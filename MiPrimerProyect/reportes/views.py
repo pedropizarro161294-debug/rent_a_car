@@ -15,10 +15,10 @@ from .forms import CargosAdicionalesForm, DeudoresForm, PeriodoForm, RankingClie
 
 
 def _barras(items):
-    """[(texto, valor, detalle)] -> filas para dibujar barras horizontales (ancho en % del mayor)."""
-    mayor = max((valor or 0 for _, valor, _ in items), default=0) or 1
+    """[(texto, valor, detalle)] -> filas con el valor y su porcentaje sobre el total."""
+    total = sum(valor or 0 for _, valor, _ in items) or 1
     return [
-        {"texto": texto, "valor": valor or 0, "detalle": detalle, "ancho": round(100 * (valor or 0) / mayor)}
+        {"texto": texto, "valor": valor or 0, "detalle": detalle, "porcentaje": round(100 * (valor or 0) / total)}
         for texto, valor, detalle in items
     ]
 

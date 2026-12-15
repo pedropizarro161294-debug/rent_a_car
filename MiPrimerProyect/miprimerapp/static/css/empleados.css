@@ -1425,3 +1425,7 @@ select[data-autocompletar][hidden], .autocompletar-lista[hidden] { display: none
 .panel h3 { display: flex; align-items: baseline; gap: 10px; margin: 0 0 12px; font-size: 16px; }
 .panel h3 small { color: var(--muted); font-weight: 500; font-size: 13px; }
 @media (max-width: 900px) { .dinero-cifras { grid-template-columns: 1fr; } }
+.lista-datos { width: 100%; border-collapse: collapse; }
+.lista-datos td { padding: 7px 0; border-bottom: 1px solid var(--line); font-size: 14.5px; }
+.lista-datos tr:last-child td { border-bottom: 0; }
+.lista-datos td.num { width: 1%; white-space: nowrap; padding-left: 18px; }
