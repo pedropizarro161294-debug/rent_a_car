@@ -52,8 +52,10 @@ class CargoCombustibleTests(CircuitoBase):
         tipos = list(CargoContrato.objects.values_list("tipo_cargo", "importe"))
         self.assertEqual(tipos, [("DEMORA", Decimal("12100.00")), ("COMBUSTIBLE", Decimal("87500.00"))])
         combustible = CargoContrato.objects.get(tipo_cargo="COMBUSTIBLE")
-        self.assertIn("25 L faltantes", combustible.concepto)
-        self.assertIn("AB123CD", combustible.concepto)
+        # Concepto corto: los litros y el precio van en cantidad y precio unitario.
+        self.assertEqual(combustible.concepto, "Cargo por combustible")
+        self.assertEqual((combustible.cantidad, combustible.precio_unitario), (Decimal("25.00"), Decimal("3500.00")))
+        self.assertEqual(CargoContrato.objects.get(tipo_cargo="DEMORA").concepto, "Recargo por demora")
 
     def test_vuelve_lleno_no_hay_cargo(self):
         recepcion = self.recibir(self.v1)
@@ -69,9 +71,9 @@ class CargoCombustibleTests(CircuitoBase):
 
     def test_pago_toma_el_concepto_de_lo_pendiente(self):
         self.recibir(self.v1, nivel_combustible="3/4")
-        self.assertIn("Cargo por combustible", servicios.concepto_sugerido(self.contrato))
+        self.assertEqual(servicios.concepto_sugerido(self.contrato), "Cargos adicionales")
         pago = self.pagar()
-        self.assertIn("Cargo por combustible: 12,5 L faltantes", pago.concepto)
+        self.assertEqual(pago.concepto, "Cargos adicionales")
         self.assertEqual(self.contrato.saldo(), 0)
         # El primer pago fue el del alquiler.
         self.assertEqual(self.contrato.pagos.first().concepto, f"Alquiler {self.contrato.numero_contrato}")
@@ -86,7 +88,8 @@ class CargoCombustibleTests(CircuitoBase):
             reverse("reportes:cargos_adicionales"),  # el resumen de reportes solo muestra totales
         ):
             r = self.client.get(url)
-            self.assertContains(r, "Cargo por combustible: 37,5 L faltantes", msg_prefix=url)
+            self.assertContains(r, "Cargo por combustible", msg_prefix=url)
+            self.assertNotContains(r, "AB123CD)", msg_prefix=url)
             self.assertContains(r, "131.250,00", msg_prefix=url)
         r = self.client.get(reverse("reportes:cargos_adicionales") + "?tipo=COMBUSTIBLE&exportar=pdf")
         self.assertContains(r, "Cargos adicionales por concepto")
@@ -127,7 +130,7 @@ class MotivoPagoMantenimientoTests(CircuitoBase):
         self.assertEqual(self.contrato.saldo(), Decimal("15000.00"))
         self.assertIn("Pago por luz de giro izquierda quemada", HistorialMantenimiento.objects.get().detalle)
         pago = self.pagar()
-        self.assertIn("Pago por luz de giro izquierda quemada", pago.concepto)
+        self.assertEqual(pago.concepto, "Cargos adicionales")
 
     def test_cargo_de_mantenimiento_reabre_un_alquiler_finalizado(self):
         self.entregar(self.v2)
@@ -340,7 +343,7 @@ class PagoDespuesDeLaDevolucionTests(CircuitoBase):
     def test_antes_de_la_entrega_se_paga_por_adelantado(self):
         ingresar(self.client, self.empleado.nombre_usuario)
         r = self.client.get(reverse("alquileres:registrar_pago", args=[self.contrato.pk]))
-        self.assertContains(r, "se paga por adelantado")
+        self.assertContains(r, "Se puede pagar en partes")
         self.assertNotContains(r, "cargos posteriores a la devolución")
 
     def test_despues_de_la_devolucion_cobra_los_cargos(self):
@@ -351,9 +354,8 @@ class PagoDespuesDeLaDevolucionTests(CircuitoBase):
         self.recibir(self.v2)
         ingresar(self.client, self.empleado.nombre_usuario)
         r = self.client.get(reverse("alquileres:registrar_pago", args=[self.contrato.pk]))
-        self.assertNotContains(r, "se paga por adelantado")
-        self.assertContains(r, "El cliente ya devolvió los vehículos")
-        self.assertContains(r, "cargos posteriores a la devolución")
+        self.assertNotContains(r, "Se puede pagar en partes")
+        self.assertContains(r, "se pagan completos, en un solo pago")
         self.assertContains(r, "Cargos a cobrar por la devolución")
         self.assertContains(r, "Total cargos adicionales: <b>$50.000,00</b>")
 

@@ -99,7 +99,7 @@ def finalizar_mantenimiento(mantenimiento, *, descripcion, costo, usuario, conce
                 id_mantenimiento=mantenimiento,
                 id_empleado=usuario,
                 tipo_cargo="MANTENIMIENTO",
-                concepto=f"{concepto_pago} ({mantenimiento.id_vehiculo.patente})"[:255],
+                concepto=concepto_pago[:255],
                 cantidad=1,
                 precio_unitario=costo,
                 importe=costo,

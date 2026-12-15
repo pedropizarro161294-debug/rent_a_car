@@ -21,7 +21,7 @@ from django.utils import timezone
 
 from alquileres.servicios import (
     reabrir_finalizados_con_saldo,
-    PRECIO_LITRO_POR_DEFECTO, calcular_cargo_combustible, calcular_importes, calcular_recargo_demora, litros, redondear,
+    PRECIO_LITRO_POR_DEFECTO, calcular_cargo_combustible, calcular_importes, calcular_recargo_demora, redondear,
 )
 from miprimerapp.models import (
     CargoContrato, CategoriaVehiculo, Cliente, ContratoAlquiler, DetalleContrato, Empleado, Entrega, HistorialMantenimiento,
@@ -189,11 +189,11 @@ class Command(BaseCommand):
         )
         conceptos = []
         if demora_importe:
-            conceptos.append(self.cargo(recepcion, "DEMORA", f"Recargo por {demora} día(s) de demora ({vehiculo.patente})",
+            conceptos.append(self.cargo(recepcion, "DEMORA", "Recargo por demora",
                                         demora, calcular_recargo_demora(vehiculo.id_categoria.tarifa, 1), demora_importe))
         if combustible:
             conceptos.append(self.cargo(recepcion, "COMBUSTIBLE",
-                                        f"Cargo por combustible: {litros(litros_faltantes)} L faltantes (devuelto {nivel}) ({vehiculo.patente})",
+                                        "Cargo por combustible",
                                         litros_faltantes, PRECIO_LITRO_POR_DEFECTO, combustible))
         contrato.estado = "FINALIZADO"
         contrato.fecha_finalizacion = recepcion.fecha_recepcion
@@ -231,7 +231,7 @@ class Command(BaseCommand):
             if recepcion is not None and self.rnd.random() < 0.4:
                 CargoContrato.objects.create(
                     id_contrato=recepcion.id_contrato, id_vehiculo=vehiculo, id_recepcion=recepcion, id_mantenimiento=mant,
-                    id_empleado=mant.id_empleado, tipo_cargo="MANTENIMIENTO", concepto=f"{mant.concepto_pago} ({vehiculo.patente})",
+                    id_empleado=mant.id_empleado, tipo_cargo="MANTENIMIENTO", concepto=mant.concepto_pago,
                     cantidad=1, precio_unitario=mant.costo, importe=mant.costo, fecha_cargo=mant.fecha_finalizacion,
                 )
                 if self.rnd.random() < 0.85:

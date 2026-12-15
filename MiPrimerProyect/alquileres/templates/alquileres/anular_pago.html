@@ -9,7 +9,7 @@
 	</div>
 </section>
 <section class="form-panel">
-	<p class="notice">El pago no se borra: queda como Anulado y el importe vuelve al saldo del alquiler. La anulación queda en el log de auditoría con el motivo y tu usuario.</p>
+	<p class="notice">El pago queda como Anulado y el importe vuelve al saldo.</p>
 	<form method="post" novalidate>
 		{% csrf_token %}
 		<div class="form-grid"><div class="campo full">{{ form.motivo.label_tag }}{{ form.motivo }}{{ form.motivo.errors }}</div></div>
