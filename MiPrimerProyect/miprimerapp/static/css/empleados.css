@@ -1421,8 +1421,6 @@ select[data-autocompletar][hidden], .autocompletar-lista[hidden] { display: none
 .dinero-cifras small { color: var(--muted); }
 .dinero-cifras .cobrado strong { color: var(--green); }
 .dinero-cifras .falta strong { color: #913b2c; }
-.dinero-barra { margin-top: 14px; height: 16px; border-radius: 8px; background: #e7b3a8; overflow: hidden; }
-.dinero-barra .parte-cobrada { display: block; height: 100%; background: var(--green); }
 .seccion { margin: 26px 0 10px; font-size: 19px; }
 .panel h3 { display: flex; align-items: baseline; gap: 10px; margin: 0 0 12px; font-size: 16px; }
 .panel h3 small { color: var(--muted); font-weight: 500; font-size: 13px; }

@@ -15,15 +15,12 @@
 	<button class="button" type="submit">Ver</button>
 </form>
 
-{# 1. Dinero: una sola barra que muestra que Facturado = Cobrado + Falta cobrar #}
+{# Dinero del período: Facturado = Cobrado + Falta cobrar #}
 <section class="panel dinero">
 	<div class="dinero-cifras">
 		<div><span>Facturado</span><strong>${{ facturado|floatformat:"0g" }}</strong><small>{{ alquileres.cantidad }} alquiler{{ alquileres.cantidad|pluralize:"es" }}</small></div>
-		<div class="cobrado"><span>Cobrado</span><strong>${{ total_cobrado|floatformat:"0g" }}</strong><small>{{ pct_cobrado }} %</small></div>
+		<div class="cobrado"><span>Cobrado</span><strong>${{ total_cobrado|floatformat:"0g" }}</strong><small>{{ pct_cobrado }} % de lo facturado</small></div>
 		<div class="falta"><span>Falta cobrar</span><strong>${{ total_pendiente|floatformat:"0g" }}</strong><small>{% if cantidad_con_saldo %}<a href="{% url 'alquileres:consulta' %}?saldo=CON_SALDO&amp;fecha_desde={{ desde|date:'Y-m-d' }}&amp;fecha_hasta={{ hasta|date:'Y-m-d' }}">{{ cantidad_con_saldo }} alquiler{{ cantidad_con_saldo|pluralize:"es" }}</a>{% else %}nada pendiente{% endif %}</small></div>
-	</div>
-	<div class="dinero-barra" role="img" aria-label="Cobrado {{ pct_cobrado }} % de lo facturado">
-		<span class="parte-cobrada" style="width: {{ pct_cobrado }}%"></span>
 	</div>
 </section>
 
