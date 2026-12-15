@@ -83,8 +83,7 @@ class CargoCombustibleTests(CircuitoBase):
         for url in (
             reverse("alquileres:detalle", args=[self.contrato.pk]),
             reverse("alquileres:comprobante", args=[self.contrato.pk]),
-            reverse("reportes:tablero"),
-            reverse("reportes:cargos_adicionales"),
+            reverse("reportes:cargos_adicionales"),  # el resumen de reportes solo muestra totales
         ):
             r = self.client.get(url)
             self.assertContains(r, "Cargo por combustible: 37,5 L faltantes", msg_prefix=url)
@@ -138,8 +137,11 @@ class MotivoPagoMantenimientoTests(CircuitoBase):
         self.assertFalse(CargoContrato.objects.exists())
         self.assertEqual(self.contrato.saldo(), 0)
         ingresar(self.client, self.admin.nombre_usuario)
-        for url in (reverse("reportes:tablero"), reverse("mantenimiento:consulta"), reverse("mantenimiento:detalle", args=[self.m.pk])):
-            self.assertContains(self.client.get(url), "Pago por luz de giro quemada", msg_prefix=url)
+        self.assertContains(self.client.get(reverse("mantenimiento:detalle", args=[self.m.pk])), "Pago por luz de giro quemada")
+        # En el listado se muestra sin el "Pago por" del principio y dice quién lo pagó.
+        consulta = self.client.get(reverse("mantenimiento:consulta"))
+        self.assertContains(consulta, "Luz de giro quemada")
+        self.assertContains(consulta, "Empresa")
 
     def test_por_pantalla_aparece_en_comprobante_y_reportes(self):
         ingresar(self.client, self.admin.nombre_usuario)
@@ -156,7 +158,6 @@ class MotivoPagoMantenimientoTests(CircuitoBase):
         for destino in (
             reverse("alquileres:detalle", args=[self.contrato.pk]),
             reverse("alquileres:comprobante", args=[self.contrato.pk]),
-            reverse("reportes:tablero"),
             reverse("reportes:cargos_adicionales") + "?tipo=MANTENIMIENTO",
         ):
             self.assertContains(self.client.get(destino), "Pago por luz de giro quemada", msg_prefix=destino)
@@ -206,15 +207,16 @@ class PanelesTests(CircuitoBase):
         self.assertRedirects(r, reverse("alquileres:combustible"))
         self.assertEqual(servicios.precio_litro_combustible(), Decimal("4000.00"))
 
-    def test_panel_de_pagos_de_mantenimiento(self):
+    def test_pagos_de_mantenimiento_en_el_listado(self):
         ingresar(self.client, self.admin.nombre_usuario)
-        r = self.client.get(reverse("mantenimiento:pagos"))
-        self.assertContains(r, "Pago por luz de giro quemada")
-        self.assertEqual((r.context["total"], r.context["cobrado"], r.context["empresa"]), (Decimal("15000.00"), Decimal("15000.00"), 0))
-        r = self.client.get(reverse("mantenimiento:pagos"), {"cobrado": "NO"})
-        self.assertEqual(len(r.context["pagos"]), 0)
-        r = self.client.get(reverse("mantenimiento:pagos"), {"motivo": "giro"})
-        self.assertEqual(len(r.context["pagos"]), 1)
+        self.assertRedirects(self.client.get(reverse("mantenimiento:pagos")), reverse("mantenimiento:consulta"))
+        r = self.client.get(reverse("mantenimiento:consulta"))
+        self.assertContains(r, "Luz de giro quemada")
+        self.assertEqual((r.context["gastado"], r.context["cobrado_clientes"]), (Decimal("15000.00"), Decimal("15000.00")))
+        r = self.client.get(reverse("mantenimiento:consulta"), {"paga": "EMPRESA"})
+        self.assertEqual(len(r.context["mantenimientos"]), 0)
+        r = self.client.get(reverse("mantenimiento:consulta"), {"paga": "CLIENTE", "buscar": "giro"})
+        self.assertEqual(len(r.context["mantenimientos"]), 1)
 
     def test_historial_de_mantenimiento_de_cada_auto(self):
         ingresar(self.client, self.admin.nombre_usuario)

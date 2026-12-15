@@ -67,25 +67,10 @@ class FinalizarMantenimientoForm(forms.Form):
 
 
 class ConsultaMantenimientoForm(forms.Form):
-    estado = forms.ChoiceField(label="Estado", required=False, choices=[("", "Todos"), *Mantenimiento.ESTADO_MANTENIMIENTO])
-    tipo = forms.ChoiceField(label="Tipo", required=False, choices=[("", "Todos"), *Mantenimiento.TIPO_MANTENIMIENTO])
+    estado = forms.ChoiceField(label="Estado", required=False, choices=[("", "Todos"), ("PENDIENTE", "En taller"), ("FINALIZADO", "Terminado")])
+    paga = forms.ChoiceField(label="Lo paga", required=False, choices=[("", "Todos"), ("CLIENTE", "Cliente"), ("EMPRESA", "Empresa")])
     vehiculo = forms.ModelChoiceField(label="Vehículo", required=False, queryset=Vehiculo.objects.none(), empty_label="Todos")
-
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        self.fields["vehiculo"].queryset = Vehiculo.objects.order_by("patente")
-
-
-class PagosMantenimientoForm(forms.Form):
-    fecha_desde = forms.DateField(label="Desde", required=False, widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"))
-    fecha_hasta = forms.DateField(label="Hasta", required=False, widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"))
-    vehiculo = forms.ModelChoiceField(label="Vehículo", required=False, queryset=Vehiculo.objects.none(), empty_label="Todos")
-    tipo = forms.ChoiceField(label="Tipo", required=False, choices=[("", "Todos"), *Mantenimiento.TIPO_MANTENIMIENTO])
-    cobrado = forms.ChoiceField(
-        label="¿Quién pagó?", required=False,
-        choices=[("", "Todos"), ("SI", "Cobrado al cliente"), ("NO", "Pagado por la empresa")],
-    )
-    motivo = forms.CharField(label="Motivo", required=False, max_length=60)
+    buscar = forms.CharField(label="Buscar", required=False, max_length=60, widget=forms.TextInput(attrs={"placeholder": "ej.: luz, frenos"}))
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)

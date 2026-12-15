@@ -6,6 +6,7 @@ from usuarios.seguridad import permiso_requerido
 
 from .forms import ConsultaAuditoriaForm
 from .models import LogAuditoria
+from .presentacion import para_mostrar
 from miprimerapp.fechas import entre_fechas
 
 
@@ -35,5 +36,11 @@ def consulta(request):
     return render(
         request,
         "auditoria/consulta.html",
-        {"form": form, "pagina": pagina, "filtrado": bool(filtros), "filtros": filtros.urlencode()},
+        {
+            "form": form,
+            "pagina": pagina,
+            "registros": [para_mostrar(r) for r in pagina.object_list],
+            "filtrado": bool(filtros),
+            "filtros": filtros.urlencode(),
+        },
     )

@@ -1237,26 +1237,23 @@ nav a.campana .contador {
 .badge.alerta-pago_inusual { background: #efe4f7; color: #5d2f80; }
 
 .reportes-menu {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
-    gap: 14px;
-    margin: 0 0 22px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 0 0 18px;
 }
 
 .reportes-menu a {
-    display: block;
-    padding: 16px 18px;
+    padding: 8px 16px;
     border: 1px solid var(--line);
-    border-radius: 8px;
+    border-radius: 999px;
     background: var(--surface);
     color: inherit;
+    font-weight: 650;
     text-decoration: none;
-    box-shadow: var(--shadow);
 }
 
 .reportes-menu a:hover { border-color: var(--green); }
-.reportes-menu strong { display: block; margin-bottom: 4px; }
-.reportes-menu small { color: var(--muted); }
 
 table tfoot td {
     border-top: 2px solid var(--ink);
@@ -1269,7 +1266,8 @@ table tfoot td {
 
 .reportes-menu a[aria-current="page"] {
     border-color: var(--green);
-    box-shadow: inset 4px 0 0 var(--green), var(--shadow);
+    background: var(--green);
+    color: #fff;
 }
 
 .tabla-notificaciones td.actions { display: table-cell; }
@@ -1292,6 +1290,101 @@ tr.fila-saldo td:first-child { box-shadow: inset 4px 0 0 #c9553f; }
 .texto-saldo { color: #913b2c; }
 .notice.cobro { border-left-color: #c9553f; background: #fbeae6; color: #7a2e20; }
 
+/* Reportes simplificados: números grandes, barras y listas cortas */
+.kpis {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 14px;
+    margin: 0 0 18px;
+}
+.kpi {
+    padding: 18px 20px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: var(--surface);
+    box-shadow: var(--shadow);
+}
+.kpi span { display: block; color: var(--muted); font-size: 14px; }
+.kpi strong { display: block; margin-top: 4px; font-size: 28px; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.kpi small { color: var(--muted); }
+.kpi.alerta { border-color: #e7b3a8; background: #fdf3f0; }
+.kpi.alerta strong { color: #913b2c; }
+
+.paneles {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+}
+.panel {
+    padding: 18px 20px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: var(--surface);
+    box-shadow: var(--shadow);
+}
+.panel h2 {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    margin: 0 0 12px;
+    font-size: 17px;
+}
+.panel h2 small { color: var(--muted); font-weight: 500; font-size: 13px; }
+.panel .ver-mas { margin-left: auto; font-size: 13px; font-weight: 600; }
+
+.barras { list-style: none; margin: 0; padding: 0; display: grid; gap: 9px; }
+.barras li { display: grid; grid-template-columns: 130px 1fr auto; align-items: center; gap: 10px; }
+.barras-texto { font-size: 14px; }
+.barras-pista { height: 12px; border-radius: 6px; background: #edf1ec; overflow: hidden; }
+.barras-relleno { display: block; height: 100%; border-radius: 6px; background: var(--green); min-width: 2px; }
+.barras b { min-width: 70px; text-align: right; font-variant-numeric: tabular-nums; }
+
+.top { margin: 0; padding-left: 22px; display: grid; gap: 8px; }
+.top li { padding-left: 4px; }
+.top li { display: list-item; }
+.top li > :first-child { display: inline; }
+.top li b { float: right; font-variant-numeric: tabular-nums; }
+.top small { color: var(--muted); margin-left: 4px; }
+
+.mini-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.mini-kpis div { padding: 10px; border-radius: 8px; background: #f4f6f1; text-align: center; }
+.mini-kpis strong { display: block; font-size: 20px; }
+.mini-kpis span { color: var(--muted); font-size: 13px; }
+
+.ayuda { margin-top: 10px; color: var(--muted); font-size: 13px; }
+.ayuda summary { cursor: pointer; font-weight: 600; }
+
+@media (max-width: 900px) {
+    .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .paneles { grid-template-columns: 1fr; }
+}
+@media print {
+    .reportes-menu, .toolbar { display: none; }
+}
+
+/* Auditoría: un renglón por cambio, agrupado por día */
+.auditoria-dia { margin: 22px 0 8px; font-size: 15px; color: var(--muted); font-weight: 700; }
+.auditoria-lista { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.auditoria-item {
+    padding: 14px 18px;
+    border: 1px solid var(--line);
+    border-left: 4px solid var(--green);
+    border-radius: 10px;
+    background: var(--surface);
+}
+.auditoria-item.accion-anulacion,
+.auditoria-item.accion-baja { border-left-color: #c9553f; }
+.auditoria-item.accion-finalizacion { border-left-color: #2c4f7c; }
+.auditoria-cabecera { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.auditoria-cabecera time { color: var(--muted); font-variant-numeric: tabular-nums; }
+.auditoria-detalle { margin: 6px 0 0; color: var(--muted); font-size: 14px; }
+.auditoria-cambios { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 10px; }
+.auditoria-cambios li { padding: 4px 10px; border-radius: 6px; background: #f4f6f1; font-size: 14px; }
+.auditoria-cambios .campo { color: var(--muted); }
+.auditoria-cambios .valor-anterior { color: var(--coral); }
+.auditoria-cambios .valor-actual { color: var(--green); }
+.tabla-mantenimiento td.trabajo { max-width: 360px; }
+
 /* Campo con autocompletar (js/autocompletar.js) */
 .autocompletar { position: relative; }
 .autocompletar input { width: 100%; }
@@ -1312,3 +1405,10 @@ select[data-autocompletar][hidden], .autocompletar-lista[hidden] { display: none
 .vehiculos-estado { margin: 0 0 8px; color: var(--muted); font-size: 13px; }
 .vehiculos-lista { max-height: 440px; overflow-y: auto; padding-right: 4px; }
 .vehiculos-lista li[hidden], .vehiculos-filtros[hidden] { display: none !important; }
+
+/* Reportes: galería de gráficos y grilla de los consolidados */
+.galeria .panel.ancho { grid-column: 1 / -1; }
+.galeria img { display: block; width: 100%; height: auto; border-radius: 6px; }
+.tabla-reporte tbody tr:nth-child(even) td { background: #fafbf8; }
+.reporte-periodo { color: var(--muted); }
+.ayuda .galeria { margin-top: 12px; }

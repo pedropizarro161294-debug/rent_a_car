@@ -6,7 +6,7 @@ from .models import LogAuditoria
 
 TABLAS = [
     ("", "Todas"),
-    ("contrato_alquiler", "Alquileres (contrato_alquiler)"),
+    ("contrato_alquiler", "Alquileres"),
     ("pago", "Pagos"),
     ("mantenimiento", "Mantenimientos"),
     ("vehiculo", "Vehículos"),
@@ -19,7 +19,7 @@ TABLAS = [
 class ConsultaAuditoriaForm(forms.Form):
     fecha_desde = forms.DateField(label="Desde", required=False, widget=forms.DateInput(attrs={"type": "date"}))
     fecha_hasta = forms.DateField(label="Hasta", required=False, widget=forms.DateInput(attrs={"type": "date"}))
-    tabla = forms.ChoiceField(label="Entidad", choices=TABLAS, required=False)
+    tabla = forms.ChoiceField(label="Sección", choices=TABLAS, required=False)
     accion = forms.ChoiceField(label="Acción", choices=[("", "Todas"), *LogAuditoria.ACCIONES], required=False)
     usuario = forms.ModelChoiceField(
         label="Usuario",
@@ -27,7 +27,7 @@ class ConsultaAuditoriaForm(forms.Form):
         required=False,
         empty_label="Todos",
     )
-    registro = forms.CharField(label="ID registro", required=False, max_length=20)
+    registro = forms.CharField(label="N.º", required=False, max_length=20)
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)

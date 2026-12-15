@@ -105,7 +105,9 @@ class AuditoriaTests(TestCase):
         self.client.logout()
         ingresar(self.client, self.admin.nombre_usuario)
         respuesta = self.client.get(reverse("auditoria:consulta"), {"tabla": "vehiculo", "accion": "MODIFICACION"})
-        self.assertContains(respuesta, "ESTADO_OPERATIVO")
-        self.assertContains(respuesta, "ALQUILADO")
+        # Se muestra con nombres legibles, no con los de la base.
+        self.assertContains(respuesta, "Estado del vehículo")
+        self.assertContains(respuesta, "Alquilado")
+        self.assertNotContains(respuesta, "ESTADO_OPERATIVO")
         vacia = self.client.get(reverse("auditoria:consulta"), {"tabla": "cliente"})
         self.assertContains(vacia, "No hay registros de auditoría")

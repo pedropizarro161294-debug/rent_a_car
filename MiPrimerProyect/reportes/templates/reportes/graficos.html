@@ -3,10 +3,8 @@
 {% block content %}
 <section class="page-heading">
 	<div>
-		<p class="eyebrow">Gestión / Reportes</p>
-		<h1>Gráficos (analítica)</h1>
-		<p class="muted">Generados por <code>analitica/analitica.py</code> (numpy + pandas + matplotlib) con los datos de la base.
-		{% if generado %}Última generación: {{ generado|date:"d/m/Y H:i" }}.{% endif %}</p>
+		<h1>Gráficos</h1>
+		{% if generado %}<p class="muted">Actualizados el {{ generado|date:"d/m/Y H:i" }}</p>{% endif %}
 	</div>
 </section>
 {% include "reportes/_menu.html" %}
@@ -15,19 +13,34 @@
 	<div class="field narrow">{{ form.fecha_desde.label_tag }}{{ form.fecha_desde }}</div>
 	<div class="field narrow">{{ form.fecha_hasta.label_tag }}{{ form.fecha_hasta }}</div>
 	<div class="field">{{ form.categoria.label_tag }}{{ form.categoria }}</div>
-	<button class="button" type="submit">Generar gráficos</button>
+	<button class="button" type="submit" title="Sin fechas usa los últimos 12 meses. Tarda unos segundos.">Actualizar gráficos</button>
 </form>
-<p class="muted">Sin fechas, toma los últimos 12 meses. Generarlos tarda unos segundos.</p>
 
-{% for g in graficos %}
-<section class="form-panel wide grafico">
-	<h2 class="section-title">{{ g.titulo }}</h2>
-	<p class="muted">{{ g.detalle }}</p>
-	<a href="{% url 'reportes:grafico_imagen' g.archivo %}?v={{ g.version }}" target="_blank" rel="noopener">
-		<img src="{% url 'reportes:grafico_imagen' g.archivo %}?v={{ g.version }}" alt="{{ g.titulo }}" style="max-width:100%;height:auto">
-	</a>
-</section>
-{% empty %}
-<section class="form-panel wide"><p>Todavía no hay gráficos generados. Presioná <strong>Generar gráficos</strong>.</p></section>
-{% endfor %}
+{% if graficos %}
+<div class="paneles galeria">
+	{% for g in graficos %}{% if not g.en_tablero %}
+	<section class="panel{% if forloop.first %} ancho{% endif %}">
+		<h2>{{ g.titulo }}</h2>
+		<a href="{% url 'reportes:grafico_imagen' g.archivo %}?v={{ g.version }}" target="_blank" rel="noopener" title="Ver en grande">
+			<img src="{% url 'reportes:grafico_imagen' g.archivo %}?v={{ g.version }}" alt="{{ g.titulo }}">
+		</a>
+	</section>
+	{% endif %}{% endfor %}
+</div>
+<details class="ayuda">
+	<summary>Ver los gráficos del tablero por separado</summary>
+	<div class="paneles galeria">
+		{% for g in graficos %}{% if g.en_tablero %}
+		<section class="panel">
+			<h2>{{ g.titulo }}</h2>
+			<a href="{% url 'reportes:grafico_imagen' g.archivo %}?v={{ g.version }}" target="_blank" rel="noopener" title="Ver en grande">
+				<img src="{% url 'reportes:grafico_imagen' g.archivo %}?v={{ g.version }}" alt="{{ g.titulo }}" loading="lazy">
+			</a>
+		</section>
+		{% endif %}{% endfor %}
+	</div>
+</details>
+{% else %}
+<section class="empty-state"><h2>Todavía no hay gráficos</h2><p>Presioná <strong>Actualizar gráficos</strong>.</p></section>
+{% endif %}
 {% endblock %}
