@@ -74,6 +74,7 @@ def tablero(request):
     ]
     facturado = (alquileres["total"] or 0) + recargos
     total_pendiente = facturado - total_cobrado
+    pct_cobrado = round(total_cobrado * 100 / facturado) if facturado else 0
 
     flota = _barras([
         (texto, Vehiculo.objects.filter(estado="ACTIVO", estado_operativo=valor).count(), "")
@@ -99,6 +100,7 @@ def tablero(request):
             "recargos": recargos,
             "cargos_por_tipo": cargos_por_tipo,
             "facturado": facturado,
+            "pct_cobrado": min(pct_cobrado, 100),
             "por_estado": por_estado,
             "cobros": cobros,
             "total_cobrado": total_cobrado,
