@@ -1,0 +1,206 @@
+/* Estilo general del sistema: colores sobrios, bordes simples y sin sombras.
+   Se carga después de empleados.css y barra_navegacion.css y ajusta su aspecto. */
+
+:root {
+    --ink: #222;
+    --muted: #666;
+    --paper: #f0f0f0;
+    --line: #d0d0d0;
+    --green: #2a6496;
+    --green-dark: #1f4e75;
+    --coral: #b03a2e;
+    --shadow: none;
+}
+
+body {
+    background: var(--paper);
+    font: 14px/1.45 Arial, Helvetica, sans-serif;
+}
+
+/* Barra superior */
+.topbar {
+    background: #2f3e4e;
+}
+
+.topbar .topbar-inner {
+    min-height: 54px;
+}
+
+.brand-mark {
+    display: none;
+}
+
+.brand {
+    font-weight: bold;
+    letter-spacing: 0;
+}
+
+.topbar .menu-principal a,
+.topbar-usuario a {
+    border-radius: 0;
+}
+
+.topbar .menu-principal a[aria-current="page"],
+.topbar .menu-principal a:hover {
+    background: #46596c;
+}
+
+.topbar-rol {
+    border-radius: 3px;
+    background: #dfe6ee;
+    color: #2f3e4e;
+}
+
+/* Títulos: sin la línea de "migas" arriba del título */
+.eyebrow {
+    display: none;
+}
+
+h1,
+.page-heading h1 {
+    font-size: 24px;
+    font-weight: bold;
+}
+
+.page-heading {
+    margin-bottom: 16px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--line);
+}
+
+/* Botones */
+.button {
+    border-radius: 3px;
+    box-shadow: none;
+    font-weight: normal;
+    background: var(--green);
+}
+
+.button:hover {
+    background: var(--green-dark);
+    box-shadow: none;
+}
+
+.button.secondary {
+    background: #fff;
+    color: #333;
+    border: 1px solid #b5b5b5;
+}
+
+.button.secondary:hover {
+    background: #e8e8e8;
+}
+
+/* Recuadros: sin sombras ni esquinas muy redondeadas */
+.toolbar,
+.form-panel,
+.table-wrap,
+.panel,
+.kpi,
+.stat,
+.ficha,
+.totales,
+.empty-state,
+.confirm-dialog,
+.auditoria-item,
+.notice,
+.messages li,
+.mini-kpis div,
+.vehiculos-lista label {
+    border-radius: 3px;
+    box-shadow: none;
+}
+
+.toolbar,
+.form-panel,
+.table-wrap,
+.panel,
+.kpi,
+.stat {
+    border: 1px solid var(--line);
+    background: #fff;
+}
+
+input,
+select,
+textarea {
+    border-radius: 2px;
+}
+
+/* Tablas: encabezado gris, sin mayúsculas */
+th {
+    background: #e6e6e6;
+    color: #333;
+    font-size: 13px;
+    font-weight: bold;
+    text-transform: none;
+    letter-spacing: 0;
+}
+
+tbody tr:nth-child(even) td {
+    background: #fafafa;
+}
+
+tbody tr:hover td {
+    background: #eef3f8;
+}
+
+/* Estados: etiquetas rectangulares chicas */
+.badge {
+    border-radius: 2px;
+    padding: 1px 6px;
+    font-size: 12px;
+    font-weight: normal;
+}
+
+/* Pestañas (Reportes y Mantenimiento) como pestañas comunes */
+.reportes-menu {
+    gap: 0;
+    border-bottom: 1px solid #b5b5b5;
+}
+
+.reportes-menu a {
+    margin-bottom: -1px;
+    border: 1px solid transparent;
+    border-radius: 3px 3px 0 0;
+    background: transparent;
+    font-weight: normal;
+}
+
+.reportes-menu a:hover {
+    border-color: #ddd #ddd #b5b5b5;
+    background: #f7f7f7;
+}
+
+.reportes-menu a[aria-current="page"] {
+    border-color: #b5b5b5 #b5b5b5 var(--paper);
+    background: var(--paper);
+    color: #222;
+    font-weight: bold;
+}
+
+/* Números grandes más moderados */
+.kpi strong,
+.dinero-cifras strong {
+    font-size: 22px;
+}
+
+.kpi.alerta {
+    border-color: #d9a49c;
+    background: #fbf0ee;
+}
+
+.dinero-cifras .cobrado strong {
+    color: #2e7d32;
+}
+
+td,
+th {
+    padding: 8px 10px;
+}
+
+.ficha div span {
+    text-transform: none;
+    letter-spacing: 0;
+    font-size: 13px;
+}
