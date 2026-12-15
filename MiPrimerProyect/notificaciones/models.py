@@ -15,6 +15,7 @@ class Notificacion(models.Model):
         ("SALDO_PENDIENTE", "Saldo pendiente próximo al retiro"),
         ("MANTENIMIENTO_DEMORADO", "Vehículo demorado en mantenimiento"),
         ("PAGO_INUSUAL", "Pago de monto inusual"),
+        ("VEHICULO_A_MANTENIMIENTO", "Vehículo enviado a mantenimiento"),
     ]
 
     id_notificacion = models.AutoField(db_column="ID_NOTIFICACION", primary_key=True)

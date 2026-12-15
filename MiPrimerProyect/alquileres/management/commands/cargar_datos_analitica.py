@@ -20,6 +20,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from alquileres.servicios import (
+    reabrir_finalizados_con_saldo,
     PRECIO_LITRO_POR_DEFECTO, calcular_cargo_combustible, calcular_importes, calcular_recargo_demora, litros, redondear,
 )
 from miprimerapp.models import (
@@ -65,6 +66,8 @@ class Command(BaseCommand):
             for vehiculo in self.vehiculos:
                 self.historial_vehiculo(vehiculo)
             self.situaciones_para_alertas()
+            # Regla: no queda finalizado un alquiler con saldo deudor.
+            reabrir_finalizados_con_saldo()
         self.stdout.write(self.style.SUCCESS(
             f"Listo: {ContratoAlquiler.objects.count()} alquileres, {Pago.objects.count()} pagos, "
             f"{Recepcion.objects.count()} devoluciones y {Mantenimiento.objects.count()} mantenimientos en la base."

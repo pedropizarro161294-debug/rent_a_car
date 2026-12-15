@@ -23,6 +23,7 @@ from django.db.models import Q
 from django.utils import timezone
 
 from alquileres.servicios import (
+    reabrir_finalizados_con_saldo,
     calcular_cargo_combustible, calcular_importes, calcular_recargo_demora, litros, pesos, precio_litro_combustible,
     redondear, ultimo_kilometraje,
 )
@@ -80,6 +81,8 @@ class Command(BaseCommand):
                 self.caso_historico(i, *caso, usados=usados)
             self.para_recibir_en_vivo(usados)
             self.para_finalizar_en_vivo(usados)
+            # Regla: no queda finalizado un alquiler con saldo deudor.
+            reabrir_finalizados_con_saldo()
         cargos = CargoContrato.objects.filter(id_contrato__in=self.cargados())
         self.stdout.write(self.style.SUCCESS(
             f"Listo: {self.cargados().count()} alquileres de ejemplo, "

@@ -129,6 +129,20 @@ class MotivoPagoMantenimientoTests(CircuitoBase):
         pago = self.pagar()
         self.assertIn("Pago por luz de giro izquierda quemada", pago.concepto)
 
+    def test_cargo_de_mantenimiento_reabre_un_alquiler_finalizado(self):
+        self.entregar(self.v2)
+        self.recibir(self.v2)
+        self.contrato.refresh_from_db()
+        self.assertEqual(self.contrato.estado, "FINALIZADO")
+        mant.finalizar_mantenimiento(
+            self.m, descripcion="Cambio de lámpara", costo=Decimal("15000"), usuario=self.admin, cobrar_al_cliente=True,
+        )
+        self.contrato.refresh_from_db()
+        self.assertEqual(self.contrato.estado, "EN_CURSO")
+        self.pagar()
+        self.contrato.refresh_from_db()
+        self.assertEqual(self.contrato.estado, "FINALIZADO")
+
     def test_sin_cobrar_al_cliente_es_costo_de_la_empresa(self):
         mant.finalizar_mantenimiento(
             self.m, descripcion="Cambio de lámpara", costo=Decimal("15000"), usuario=self.admin,

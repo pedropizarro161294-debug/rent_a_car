@@ -7,7 +7,8 @@ Circuito completo de un contrato:
     4. Recibir cada vehículo  -> recargo por demora, cargo por combustible faltante y otros
                                  cargos, cada uno con su concepto en cargo_contrato (suma al saldo);
                                  el vehículo queda DISPONIBLE o EN_MANTENIMIENTO.
-       Cuando se reciben todos, el contrato pasa a FINALIZADO.
+       Cuando se reciben todos y el saldo queda en cero, el contrato pasa a FINALIZADO.
+       Si el cliente debe algo, sigue EN_CURSO hasta que pague (no se finaliza con deuda).
     El alquiler solo se puede anular mientras está CONFIRMADO (nada entregado);
     al anularlo se anulan sus pagos y se liberan los vehículos.
 
@@ -235,6 +236,8 @@ def registrar_pago(contrato, *, importe, medio_pago, datos_tarjeta, comprobante_
         )
         # Parcial 2 (M3): regla en tiempo real "pago inusual", una vez confirmado el pago.
         transaction.on_commit(lambda: regla_pago_inusual(pago))
+        # Si con este pago se saldó la deuda y ya se devolvió todo, el alquiler termina.
+        actualizar_finalizacion(contrato, usuario)
         return pago
 
 
@@ -254,6 +257,8 @@ def anular_pago(pago, *, motivo, usuario):
         if len(motivo) < 5:
             raise ValidationError("Indicá el motivo de la anulación (al menos 5 caracteres).")
         _anular_pago(pago, usuario, motivo)
+        # Si el alquiler estaba finalizado y ahora vuelve a tener saldo, se reabre.
+        actualizar_finalizacion(pago.id_contrato, usuario)
     return pago
 
 
@@ -430,14 +435,38 @@ def registrar_recepcion(
         else:
             cambiar_estado_operativo(vehiculo, "DISPONIBLE", usuario, f"Devolución del contrato {contrato.numero_contrato}")
 
-        # Si ya se recibieron todos los vehículos, el alquiler termina.
-        if contrato.recepciones.count() == contrato.detalles.count():
-            antes = instantanea(contrato)
-            contrato.estado = "FINALIZADO"
-            contrato.fecha_finalizacion = timezone.now()
-            contrato.save(update_fields=["estado", "fecha_finalizacion"])
-            registrar(usuario, contrato, antes, "FINALIZACION", f"Devolución de los vehículos del contrato {contrato.numero_contrato}")
+        # Si ya se recibieron todos los vehículos y no queda deuda, el alquiler termina.
+        actualizar_finalizacion(contrato, usuario)
     return recepcion
+
+
+def actualizar_finalizacion(contrato, usuario):
+    """Regla: un alquiler solo queda FINALIZADO si se devolvieron todos los vehículos
+    y el cliente no debe nada. Si después aparece un saldo (cargo de mantenimiento,
+    pago anulado), vuelve a EN_CURSO hasta que se cobre."""
+    if contrato.estado not in ("EN_CURSO", "FINALIZADO") or not contrato.todos_recibidos():
+        return
+    sin_deuda = redondear(contrato.saldo()) <= 0
+    if contrato.estado == "EN_CURSO" and sin_deuda:
+        antes = instantanea(contrato)
+        contrato.estado = "FINALIZADO"
+        contrato.fecha_finalizacion = timezone.now()
+        contrato.save(update_fields=["estado", "fecha_finalizacion"])
+        registrar(usuario, contrato, antes, "FINALIZACION", f"Alquiler {contrato.numero_contrato} finalizado: vehículos devueltos y saldo en cero")
+    elif contrato.estado == "FINALIZADO" and not sin_deuda:
+        antes = instantanea(contrato)
+        contrato.estado = "EN_CURSO"
+        contrato.fecha_finalizacion = None
+        contrato.save(update_fields=["estado", "fecha_finalizacion"])
+        registrar(usuario, contrato, antes, "MODIFICACION", f"Alquiler {contrato.numero_contrato} reabierto: el cliente tiene saldo a cobrar")
+
+
+def reabrir_finalizados_con_saldo(contratos=None):
+    """Deja EN_CURSO los alquileres FINALIZADO que todavía tienen saldo a cobrar
+    (lo usan los comandos de datos de ejemplo para respetar la regla)."""
+    contratos = ContratoAlquiler.objects.all() if contratos is None else contratos
+    ids = list(anotar_saldo(contratos.filter(estado="FINALIZADO")).filter(saldo_a_cobrar__gt=0).values_list("pk", flat=True))
+    return ContratoAlquiler.objects.filter(pk__in=ids).update(estado="EN_CURSO", fecha_finalizacion=None)
 
 
 def _agregar_cargo(recepcion, tipo, concepto, cantidad, precio_unitario, importe, usuario):

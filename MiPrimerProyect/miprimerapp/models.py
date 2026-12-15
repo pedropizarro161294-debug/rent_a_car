@@ -304,6 +304,10 @@ class ContratoAlquiler(models.Model):
             return 0
         return self.total_a_pagar() - self.total_pagado()
 
+    def todos_recibidos(self):
+        """True si ya se devolvieron todos los vehículos del contrato."""
+        return self.detalles.exists() and self.recepciones.count() == self.detalles.count()
+
 
 class DetalleContrato(models.Model):
     """Detalle del contrato: un renglón por cada vehículo alquilado."""

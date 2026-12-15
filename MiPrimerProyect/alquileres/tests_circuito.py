@@ -144,10 +144,19 @@ class EntregaRecepcionTests(CircuitoBase):
         self.assertEqual(self.contrato.saldo(), Decimal("41300.00"))
         self.recibir(self.v2)
         self.refrescar()
-        self.assertEqual(self.contrato.estado, "FINALIZADO")
-        # El recargo se cobra después de finalizar.
+        # Devolvió todo pero debe el recargo: no se puede finalizar con saldo deudor.
+        self.assertEqual(self.contrato.estado, "EN_CURSO")
+        self.assertIsNone(self.contrato.fecha_finalizacion)
+        # Al pagar el saldo completo, el alquiler se finaliza solo.
         self.pagar()
+        self.refrescar()
         self.assertEqual(self.contrato.saldo(), 0)
+        self.assertEqual(self.contrato.estado, "FINALIZADO")
+        self.assertIsNotNone(self.contrato.fecha_finalizacion)
+        # Si se anula ese pago, vuelve a tener deuda y el alquiler se reabre.
+        servicios.anular_pago(self.contrato.pagos.order_by("-pk").first(), motivo="Pago mal cargado", usuario=self.empleado)
+        self.refrescar()
+        self.assertEqual(self.contrato.estado, "EN_CURSO")
 
     def test_pantallas_de_entrega_y_recepcion(self):
         self.pagar()

@@ -166,6 +166,9 @@ def registrar_pago(request, pk):
                 request,
                 f"Se registró el pago de ${floatformat(pago.importe, '2g')} ({pago.concepto}). Saldo pendiente: ${floatformat(contrato.saldo(), '2g')}.",
             )
+            contrato.refresh_from_db()
+            if contrato.estado == "FINALIZADO":
+                messages.success(request, "El cliente no debe nada y ya devolvió todo: el alquiler quedó finalizado.")
             return redirect("alquileres:detalle", pk=contrato.pk)
     return render(
         request,
@@ -245,6 +248,8 @@ def recibir(request, pk, vehiculo_pk):
             contrato.refresh_from_db()
             if contrato.estado == "FINALIZADO":
                 texto += " Se recibieron todos los vehículos: el alquiler quedó finalizado."
+            elif contrato.todos_recibidos():
+                texto += " Se recibieron todos los vehículos, pero el cliente tiene saldo: el alquiler se finaliza cuando lo pague."
             messages.success(request, texto)
             return redirect("alquileres:detalle", pk=contrato.pk)
     return render(
