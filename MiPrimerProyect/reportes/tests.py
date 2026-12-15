@@ -84,7 +84,7 @@ class ConsolidadosTests(BaseAlquiler):
         self.assertEqual(r.context["total_cobrado"], Decimal("48400.00"))
         self.assertEqual(r.context["total_pendiente"], Decimal("5000.00"))
         self.assertEqual(r.context["cantidad_con_saldo"], 1)
-        self.assertContains(r, 'class="barras"')
+        self.assertContains(r, 'class="lista-datos"')
         self.assertContains(r, "López, Ana")
 
     def test_mantenimiento_muestra_quien_paga(self):

@@ -1,11 +1,9 @@
 {% if filas %}
-<ul class="barras">
+<table class="lista-datos">
+	<tbody>
 	{% for f in filas %}
-	<li title="{{ f.detalle }}">
-		<span class="barras-texto">{{ f.texto }}</span>
-		<span class="barras-pista"><span class="barras-relleno" style="width: {{ f.ancho }}%"></span></span>
-		<b>{% if pesos %}${{ f.valor|floatformat:"0g" }}{% else %}{{ f.valor }}{% endif %}</b>
-	</li>
+	<tr title="{{ f.detalle }}"><td>{{ f.texto }}</td><td class="num"><b>{% if pesos %}${{ f.valor|floatformat:"0g" }}{% else %}{{ f.valor }}{% endif %}</b></td><td class="num muted">{{ f.porcentaje }} %</td></tr>
 	{% endfor %}
-</ul>
+	</tbody>
+</table>
 {% else %}<p class="muted">{{ vacio|default:"Sin datos en el período." }}</p>{% endif %}

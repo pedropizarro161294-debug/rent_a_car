@@ -15,10 +15,10 @@ from .forms import CargosAdicionalesForm, DeudoresForm, PeriodoForm, RankingClie
 
 
 def _barras(items):
-    """[(texto, valor, detalle)] -> filas para dibujar barras horizontales (ancho en % del mayor)."""
-    mayor = max((valor or 0 for _, valor, _ in items), default=0) or 1
+    """[(texto, valor, detalle)] -> filas con el valor y su porcentaje sobre el total."""
+    total = sum(valor or 0 for _, valor, _ in items) or 1
     return [
-        {"texto": texto, "valor": valor or 0, "detalle": detalle, "ancho": round(100 * (valor or 0) / mayor)}
+        {"texto": texto, "valor": valor or 0, "detalle": detalle, "porcentaje": round(100 * (valor or 0) / total)}
         for texto, valor, detalle in items
     ]
 
@@ -74,6 +74,7 @@ def tablero(request):
     ]
     facturado = (alquileres["total"] or 0) + recargos
     total_pendiente = facturado - total_cobrado
+    pct_cobrado = round(total_cobrado * 100 / facturado) if facturado else 0
 
     flota = _barras([
         (texto, Vehiculo.objects.filter(estado="ACTIVO", estado_operativo=valor).count(), "")
@@ -99,6 +100,7 @@ def tablero(request):
             "recargos": recargos,
             "cargos_por_tipo": cargos_por_tipo,
             "facturado": facturado,
+            "pct_cobrado": min(pct_cobrado, 100),
             "por_estado": por_estado,
             "cobros": cobros,
             "total_cobrado": total_cobrado,

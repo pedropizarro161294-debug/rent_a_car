@@ -1412,3 +1412,20 @@ select[data-autocompletar][hidden], .autocompletar-lista[hidden] { display: none
 .tabla-reporte tbody tr:nth-child(even) td { background: #fafbf8; }
 .reporte-periodo { color: var(--muted); }
 .ayuda .galeria { margin-top: 12px; }
+
+/* Resumen de reportes: dinero en una barra y secciones con título */
+.dinero { margin: 0 0 8px; }
+.dinero-cifras { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.dinero-cifras span { display: block; color: var(--muted); font-size: 14px; }
+.dinero-cifras strong { display: block; margin: 2px 0; font-size: 28px; font-variant-numeric: tabular-nums; }
+.dinero-cifras small { color: var(--muted); }
+.dinero-cifras .cobrado strong { color: var(--green); }
+.dinero-cifras .falta strong { color: #913b2c; }
+.seccion { margin: 26px 0 10px; font-size: 19px; }
+.panel h3 { display: flex; align-items: baseline; gap: 10px; margin: 0 0 12px; font-size: 16px; }
+.panel h3 small { color: var(--muted); font-weight: 500; font-size: 13px; }
+@media (max-width: 900px) { .dinero-cifras { grid-template-columns: 1fr; } }
+.lista-datos { width: 100%; border-collapse: collapse; }
+.lista-datos td { padding: 7px 0; border-bottom: 1px solid var(--line); font-size: 14.5px; }
+.lista-datos tr:last-child td { border-bottom: 0; }
+.lista-datos td.num { width: 1%; white-space: nowrap; padding-left: 18px; }
