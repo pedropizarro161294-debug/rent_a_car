@@ -70,6 +70,16 @@
     white-space: nowrap;
 }
 
+.topbar-rol {
+    margin-left: 6px;
+    padding: 2px 9px;
+    border-radius: 99px;
+    background: var(--lime);
+    color: var(--ink);
+    font-size: 12px;
+    font-weight: 700;
+}
+
 .topbar .menu-principal {
     width: 100%;
     max-width: none;
@@ -117,10 +127,26 @@
     }
 
     .topbar-nombre {
-        display: none;
+        padding-left: 0;
+        border-left: 0;
+        font-size: 0;
+    }
+
+    .topbar-rol {
+        margin-left: 0;
     }
 
     .topbar-usuario a {
         padding: 0 10px;
+    }
+}
+
+@media (max-width: 480px) {
+    .topbar .brand > span:last-child {
+        display: none;
+    }
+
+    .topbar-usuario {
+        gap: 6px;
     }
 }
