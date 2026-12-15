@@ -16,14 +16,31 @@
 	<button class="button" type="submit" title="Sin fechas usa los últimos 12 meses. Tarda unos segundos.">Actualizar gráficos</button>
 </form>
 
-{% for g in graficos %}
-<section class="form-panel wide grafico">
-	<h2 class="section-title">{{ g.titulo }}</h2>
-	<a href="{% url 'reportes:grafico_imagen' g.archivo %}?v={{ g.version }}" target="_blank" rel="noopener">
-		<img src="{% url 'reportes:grafico_imagen' g.archivo %}?v={{ g.version }}" alt="{{ g.titulo }}" style="max-width:100%;height:auto">
-	</a>
-</section>
-{% empty %}
-<section class="form-panel wide"><p>Todavía no hay gráficos generados. Presioná <strong>Actualizar gráficos</strong>.</p></section>
-{% endfor %}
+{% if graficos %}
+<div class="paneles galeria">
+	{% for g in graficos %}{% if not g.en_tablero %}
+	<section class="panel{% if forloop.first %} ancho{% endif %}">
+		<h2>{{ g.titulo }}</h2>
+		<a href="{% url 'reportes:grafico_imagen' g.archivo %}?v={{ g.version }}" target="_blank" rel="noopener" title="Ver en grande">
+			<img src="{% url 'reportes:grafico_imagen' g.archivo %}?v={{ g.version }}" alt="{{ g.titulo }}">
+		</a>
+	</section>
+	{% endif %}{% endfor %}
+</div>
+<details class="ayuda">
+	<summary>Ver los gráficos del tablero por separado</summary>
+	<div class="paneles galeria">
+		{% for g in graficos %}{% if g.en_tablero %}
+		<section class="panel">
+			<h2>{{ g.titulo }}</h2>
+			<a href="{% url 'reportes:grafico_imagen' g.archivo %}?v={{ g.version }}" target="_blank" rel="noopener" title="Ver en grande">
+				<img src="{% url 'reportes:grafico_imagen' g.archivo %}?v={{ g.version }}" alt="{{ g.titulo }}" loading="lazy">
+			</a>
+		</section>
+		{% endif %}{% endfor %}
+	</div>
+</details>
+{% else %}
+<section class="empty-state"><h2>Todavía no hay gráficos</h2><p>Presioná <strong>Actualizar gráficos</strong>.</p></section>
+{% endif %}
 {% endblock %}

@@ -89,10 +89,10 @@ def ranking_clientes(desde, hasta, estado=""):
     ordenadas = sorted(por_cliente.values(), key=lambda f: f["facturado"], reverse=True)
     total = sum((f["facturado"] for f in ordenadas), CERO)
     reporte = Reporte(
-        titulo="Ranking de clientes por facturación",
+        titulo="Ranking de clientes",
         procesos="Alquiler + Pagos + Recepción y Mantenimiento (cargos adicionales)",
-        columnas=_columnas("#Puesto", "Cliente", "DNI", "#Alquileres", "#Días", "#Facturado", "#Cobrado", "#Saldo", "#% del total", "Último alquiler"),
-        nota="Facturado = total de los alquileres no anulados registrados en el período + sus cargos adicionales (demora, combustible, mantenimiento).",
+        columnas=_columnas("#N.º", "Cliente", "#Alquileres", "#Facturado", "#Saldo", "#% del total"),
+        nota="Facturado = alquileres no anulados del período + sus cargos extra. Saldo = lo que falta cobrar.",
     )
     acumulado = CERO
     for puesto, f in enumerate(ordenadas, start=1):
@@ -102,30 +102,23 @@ def ranking_clientes(desde, hasta, estado=""):
         reporte.filas.append([
             celda(str(puesto), num=True),
             celda(f"{cliente.apellido}, {cliente.nombre}", url=reverse("alquileres:cliente_reservas", args=[cliente.pk])),
-            celda(cliente.dni),
             celda(str(f["alquileres"]), num=True),
-            celda(str(f["dias"]), num=True),
             celda(pesos(f["facturado"]), num=True),
-            celda(pesos(f["cobrado"]), num=True),
-            celda(pesos(saldo), num=True, cls="resultado-negativo" if saldo > 0 else ""),
+            celda(pesos(saldo) if saldo > 0 else "—", num=True, cls="resultado-negativo" if saldo > 0 else ""),
             celda(porcentaje(f["facturado"] * 100 / total if total else 0), num=True),
-            celda(timezone.localtime(f["ultimo"]).strftime("%d/%m/%Y")),
         ])
     cobrado = sum((f["cobrado"] for f in ordenadas), CERO)
     reporte.totales = [
-        celda("Totales"), celda(f"{len(ordenadas)} clientes"), celda(""),
+        celda("Total"), celda(f"{len(ordenadas)} clientes"),
         celda(str(sum(f["alquileres"] for f in ordenadas)), num=True),
-        celda(str(sum(f["dias"] for f in ordenadas)), num=True),
-        celda(pesos(total), num=True), celda(pesos(cobrado), num=True), celda(pesos(total - cobrado), num=True),
-        celda("100 %" if total else "0 %", num=True), celda(""),
+        celda(pesos(total), num=True), celda(pesos(total - cobrado), num=True),
+        celda("100 %" if total else "0 %", num=True),
     ]
-    top = ordenadas[: max(1, round(len(ordenadas) * 0.2))] if ordenadas else []
-    top_total = sum((f["facturado"] for f in top), CERO)
     reporte.resumen = [
-        ("Clientes", str(len(ordenadas)), "con alquileres"),
-        ("Facturado", pesos(total), f"Cobrado {pesos(cobrado)}"),
+        ("Clientes", str(len(ordenadas)), ""),
+        ("Facturado", pesos(total), ""),
+        ("Falta cobrar", pesos(total - cobrado), ""),
         ("Promedio por cliente", pesos(total / len(ordenadas) if ordenadas else 0), ""),
-        (f"Peso de los {len(top)} mejores", porcentaje(top_total * 100 / total if total else 0), "de lo facturado"),
     ]
     return reporte
 
@@ -187,31 +180,27 @@ def deudores(desde, hasta, tramo=""):
 
     nombres = dict(TRAMOS)
     reporte = Reporte(
-        titulo="Deudores con antigüedad de la deuda",
+        titulo="Deudores por antigüedad",
         procesos="Alquiler + Pagos + Recepción y Mantenimiento (cargos adicionales)",
-        columnas=_columnas("Contrato", "Cliente", "Estado", "Vence", "#Días", "Tramo", "#Total a pagar", "#Pagado", "#Saldo"),
-        nota="Vence: fecha de retiro (el alquiler se paga antes de la entrega) o, si quedó un cargo adicional, la fecha del último cargo. Días = días transcurridos desde el vencimiento al día de hoy.",
+        columnas=_columnas("Alquiler", "Cliente", "#Días de atraso", "Antigüedad", "#Saldo"),
+        nota="Días de atraso: desde el retiro del vehículo o, si quedó un cargo extra, desde ese cargo.",
     )
     for f in filas_datos:
         c = f["c"]
         reporte.filas.append([
             celda(c.numero_contrato, url=reverse("alquileres:detalle", args=[c.pk])),
             celda(f"{c.id_cliente.apellido}, {c.id_cliente.nombre}"),
-            celda(c.get_estado_display()),
-            celda(f["vence"].strftime("%d/%m/%Y")),
-            celda(str(f["dias"]), num=True, cls="resultado-negativo" if f["dias"] > 30 else ""),
+            celda(str(f["dias"]) if f["dias"] >= 0 else "—", num=True, cls="resultado-negativo" if f["dias"] > 30 else ""),
             celda(nombres[f["tramo"]]),
-            celda(pesos(f["total"]), num=True),
-            celda(pesos(f["cobrado"]), num=True),
             celda(pesos(f["saldo"]), num=True, cls="resultado-negativo"),
         ])
     reporte.totales = [
-        celda("Totales"), celda(f"{len(filas_datos)} deudas"), celda(""), celda(""), celda(""), celda(""),
-        celda(pesos(sum((f["total"] for f in filas_datos), CERO)), num=True),
-        celda(pesos(sum((f["cobrado"] for f in filas_datos), CERO)), num=True),
+        celda("Total"), celda(f"{len(filas_datos)} deudas"), celda(""), celda(""),
         celda(pesos(sum((f["saldo"] for f in filas_datos), CERO)), num=True),
     ]
-    reporte.resumen = [(nombres[t], pesos(por_tramo[t][1]), f"{por_tramo[t][0]} alquiler(es)") for t, _ in TRAMOS]
+    reporte.resumen = [
+        (nombres[t], pesos(por_tramo[t][1]), f"{por_tramo[t][0]} alquiler{'es' if por_tramo[t][0] != 1 else ''}") for t, _ in TRAMOS
+    ]
     return reporte
 
 
@@ -268,24 +257,19 @@ def rentabilidad_vehiculos(desde, hasta, categoria=None):
     reporte = Reporte(
         titulo="Rentabilidad por vehículo",
         procesos="Alquiler + Recepción y Mantenimiento (cargos adicionales) + Mantenimiento (costos)",
-        columnas=_columnas("Patente", "Vehículo", "Categoría", "#Alquileres", "#Días", "#Ocupación", "#Ingresos alquiler", "#Cargos adic.", "#Mant.", "#Costo mant.", "#Resultado", "#Margen"),
-        nota=f"Ingresos netos de descuento y sin IVA. Costo: mantenimientos finalizados del período. Ocupación = días alquilados / {dias_periodo} días del período.",
+        columnas=_columnas("Patente", "Vehículo", "#Alquileres", "#Ocupación", "#Ingresos", "#Mantenimiento", "#Ganancia"),
+        nota=f"Ingresos sin IVA, con descuentos y cargos extra. Ganancia = ingresos − mantenimiento. Ocupación = días alquilado sobre {dias_periodo} días.",
     )
     for f in datos:
         v = f["v"]
         reporte.filas.append([
             celda(v.patente, url=reverse("mantenimiento:historial", args=[v.pk])),
             celda(f"{v.marca} {v.modelo}"),
-            celda(v.id_categoria.nombre_categoria),
             celda(str(f["alquileres"]), num=True),
-            celda(str(f["dias"]), num=True),
             celda(porcentaje(f["ocupacion"]), num=True),
-            celda(pesos(f["ingresos"]), num=True),
-            celda(pesos(f["recargos"]), num=True),
-            celda(str(f["mantenimientos"]), num=True),
-            celda(pesos(f["costo"]), num=True),
+            celda(pesos(f["ingresos"] + f["recargos"]), num=True),
+            celda(pesos(f["costo"]) if f["costo"] else "—", num=True),
             celda(pesos(f["resultado"]), num=True, cls="resultado-negativo" if f["resultado"] < 0 else "resultado-positivo"),
-            celda(porcentaje(f["margen"]) if f["margen"] is not None else "—", num=True),
         ])
     ing = sum((f["ingresos"] for f in datos), CERO)
     rec = sum((f["recargos"] for f in datos), CERO)
@@ -294,18 +278,17 @@ def rentabilidad_vehiculos(desde, hasta, categoria=None):
     dias_total = sum(f["dias"] for f in datos)
     ocupacion = min(dias_total * 100 / (dias_periodo * len(datos)), 100) if datos else 0
     reporte.totales = [
-        celda("Totales"), celda(f"{len(datos)} vehículos"), celda(""),
-        celda(str(sum(f["alquileres"] for f in datos)), num=True), celda(str(dias_total), num=True),
-        celda(porcentaje(ocupacion), num=True), celda(pesos(ing), num=True), celda(pesos(rec), num=True),
-        celda(str(sum(f["mantenimientos"] for f in datos)), num=True), celda(pesos(cos), num=True),
-        celda(pesos(res), num=True), celda(porcentaje(res * 100 / (ing + rec)) if ing + rec else "—", num=True),
+        celda("Total"), celda(f"{len(datos)} vehículos"),
+        celda(str(sum(f["alquileres"] for f in datos)), num=True),
+        celda(porcentaje(ocupacion), num=True), celda(pesos(ing + rec), num=True), celda(pesos(cos), num=True),
+        celda(pesos(res), num=True),
     ]
     mejor = datos[0]["v"].patente if datos else "—"
     reporte.resumen = [
-        ("Ingresos", pesos(ing + rec), f"{len(datos)} vehículos"),
-        ("Costo de mantenimiento", pesos(cos), ""),
-        ("Resultado", pesos(res), f"Margen {porcentaje(res * 100 / (ing + rec)) if ing + rec else '—'}"),
-        ("Ocupación media", porcentaje(ocupacion), f"Más rentable: {mejor}"),
+        ("Ingresos", pesos(ing + rec), ""),
+        ("Mantenimiento", pesos(cos), ""),
+        ("Ganancia", pesos(res), ""),
+        ("Más rentable", mejor, ""),
     ]
     return reporte
 
@@ -327,9 +310,8 @@ def cargos_adicionales(desde, hasta, tipo=""):
     reporte = Reporte(
         titulo="Cargos adicionales por concepto",
         procesos="Recepción (demora, combustible) + Mantenimiento (cobrado al cliente) + Pagos",
-        columnas=_columnas("Fecha", "Contrato", "Cliente", "Patente", "Tipo", "Concepto", "#Cantidad", "#Precio unit.", "#Importe", "Estado del cobro"),
-        nota="Cargos que se suman al alquiler al recibir el vehículo o al finalizar un mantenimiento cobrado al cliente. "
-             "Estado del cobro: Cobrado si los pagos del contrato ya cubren el alquiler y sus cargos hasta este.",
+        columnas=_columnas("Fecha", "Alquiler", "Cliente", "Concepto", "#Importe", "Cobro"),
+        nota="Cargos que se suman al alquiler al devolver el vehículo (demora, combustible) o por un daño cobrado al cliente.",
     )
     contratos = {c.id_contrato_id for c in cargos}
     pagado = _pagado_por_contrato(contratos)
@@ -343,26 +325,21 @@ def cargos_adicionales(desde, hasta, tipo=""):
     for c in cargos:
         por_tipo[c.tipo_cargo][0] += 1
         por_tipo[c.tipo_cargo][1] += c.importe
-        unidad = " L" if c.tipo_cargo == "COMBUSTIBLE" else " días" if c.tipo_cargo == "DEMORA" else ""
         reporte.filas.append([
             celda(timezone.localtime(c.fecha_cargo).strftime("%d/%m/%Y")),
             celda(c.id_contrato.numero_contrato, url=reverse("alquileres:detalle", args=[c.id_contrato_id])),
             celda(f"{c.id_contrato.id_cliente.apellido}, {c.id_contrato.id_cliente.nombre}"),
-            celda(c.id_vehiculo.patente if c.id_vehiculo else "—"),
-            celda(nombres.get(c.tipo_cargo, c.tipo_cargo)),
             celda(c.concepto),
-            celda(f"{floatformat(c.cantidad, '-2g')}{unidad}", num=True),
-            celda(pesos(c.precio_unitario), num=True),
             celda(pesos(c.importe), num=True),
             celda("Cobrado" if cobrado.get(c.pk) else "Pendiente", cls="" if cobrado.get(c.pk) else "resultado-negativo"),
         ])
     total = sum((c.importe for c in cargos), CERO)
     reporte.totales = [
-        celda("Totales"), celda(f"{len(cargos)} cargos"), celda(""), celda(""), celda(""), celda(""), celda(""), celda(""),
+        celda("Total"), celda(f"{len(cargos)} cargos"), celda(""), celda(""),
         celda(pesos(total), num=True), celda(""),
     ]
     reporte.resumen = [
-        (nombres[t], pesos(por_tipo[t][1]), f"{por_tipo[t][0]} cargo(s)") for t, _ in CargoContrato.TIPO_CARGO
+        (nombres[t], pesos(por_tipo[t][1]), f"{por_tipo[t][0]} cargo{'s' if por_tipo[t][0] != 1 else ''}") for t, _ in CargoContrato.TIPO_CARGO
     ]
     return reporte
 

@@ -38,10 +38,9 @@ class ConsolidadosTests(BaseAlquiler):
         r = consolidados.ranking_clientes(self.desde, self.hasta)
         fila = r.filas[0]
         self.assertEqual(fila[1]["t"], "López, Ana")
-        self.assertEqual(fila[5]["t"], "$53.400,00")  # 48.400 + 5.000 de recargo
-        self.assertEqual(fila[6]["t"], "$48.400,00")
-        self.assertEqual(fila[7]["t"], "$5.000,00")
-        self.assertEqual(r.totales[5]["t"], "$53.400,00")
+        self.assertEqual(fila[3]["t"], "$53.400,00")  # 48.400 + 5.000 de recargo
+        self.assertEqual(fila[4]["t"], "$5.000,00")  # saldo: se cobraron 48.400
+        self.assertEqual(r.totales[3]["t"], "$53.400,00")
 
     def test_ranking_filtra_por_estado(self):
         self.assertEqual(consolidados.ranking_clientes(self.desde, self.hasta, "CONFIRMADO").filas, [])
@@ -49,18 +48,19 @@ class ConsolidadosTests(BaseAlquiler):
     def test_deudores_con_antiguedad(self):
         r = consolidados.deudores(self.desde, self.hasta)
         self.assertEqual(len(r.filas), 1)
-        self.assertEqual(r.filas[0][5]["t"], "0 a 30 días")
-        self.assertEqual(r.filas[0][8]["t"], "$5.000,00")
+        self.assertEqual(r.filas[0][3]["t"], "0 a 30 días")
+        self.assertEqual(r.filas[0][4]["t"], "$5.000,00")
         self.assertEqual(consolidados.deudores(self.desde, self.hasta, "MAS_60").filas, [])
 
     def test_rentabilidad_resta_costo_de_mantenimiento(self):
         r = consolidados.rentabilidad_vehiculos(self.desde, self.hasta)
         por_patente = {f[0]["t"]: f for f in r.filas}
-        self.assertEqual(por_patente["AC456EF"][6]["t"], "$20.000,00")  # 2 días x 10.000 (sin IVA)
-        self.assertEqual(por_patente["AC456EF"][9]["t"], "$7.000,00")
-        self.assertEqual(por_patente["AC456EF"][10]["t"], "$13.000,00")
-        self.assertEqual(por_patente["AB123CD"][10]["t"], "$25.000,00")  # 20.000 + 5.000 de recargo
-        self.assertEqual(r.totales[10]["t"], "$38.000,00")
+        self.assertEqual(por_patente["AC456EF"][4]["t"], "$20.000,00")  # 2 días x 10.000 (sin IVA)
+        self.assertEqual(por_patente["AC456EF"][5]["t"], "$7.000,00")
+        self.assertEqual(por_patente["AC456EF"][6]["t"], "$13.000,00")
+        self.assertEqual(por_patente["AB123CD"][4]["t"], "$25.000,00")  # 20.000 + 5.000 de recargo
+        self.assertEqual(por_patente["AB123CD"][6]["t"], "$25.000,00")
+        self.assertEqual(r.totales[6]["t"], "$38.000,00")
 
     def test_pantalla_paginada_y_pdf_con_pie(self):
         ingresar(self.client, self.empleado.nombre_usuario)

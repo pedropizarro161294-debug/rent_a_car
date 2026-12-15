@@ -187,7 +187,7 @@ from django.views.decorators.http import require_POST  # noqa: E402
 
 CARPETA_ANALITICA = Path(settings.BASE_DIR).parent / "analitica"
 GRAFICOS = [
-    ("5_dashboard_ejecutivo.png", "Dashboard ejecutivo", "Indicadores y gráficos combinados con GridSpec."),
+    ("5_dashboard_ejecutivo.png", "Tablero general", "Indicadores y gráficos combinados con GridSpec."),
     ("1_barras_alquileres_por_categoria.png", "Alquileres por mes y categoría", "Barras agrupadas."),
     ("2_donut_medios_de_pago.png", "Cobros por medio de pago", "Gráfico de dona."),
     ("3_lineas_facturacion_vs_objetivo.png", "Facturación mensual vs. objetivo", "Líneas con tendencia y media móvil."),
@@ -216,7 +216,11 @@ def graficos(request):
     for archivo, titulo, detalle in GRAFICOS:
         ruta = carpeta / archivo
         if ruta.exists():
-            lista.append({"archivo": archivo, "titulo": titulo, "detalle": detalle, "version": int(ruta.stat().st_mtime)})
+            lista.append({
+                "archivo": archivo, "titulo": titulo, "detalle": detalle, "version": int(ruta.stat().st_mtime),
+                # Los gráficos 1 a 4 ya están dentro del tablero (5): se muestran aparte solo a pedido.
+                "en_tablero": archivo[0] in "1234",
+            })
     generado = max((carpeta / g["archivo"]).stat().st_mtime for g in lista) if lista else None
     return render(request, "reportes/graficos.html", {
         "form": form, "graficos": lista,

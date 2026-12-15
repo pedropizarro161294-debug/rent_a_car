@@ -1405,3 +1405,10 @@ select[data-autocompletar][hidden], .autocompletar-lista[hidden] { display: none
 .vehiculos-estado { margin: 0 0 8px; color: var(--muted); font-size: 13px; }
 .vehiculos-lista { max-height: 440px; overflow-y: auto; padding-right: 4px; }
 .vehiculos-lista li[hidden], .vehiculos-filtros[hidden] { display: none !important; }
+
+/* Reportes: galería de gráficos y grilla de los consolidados */
+.galeria .panel.ancho { grid-column: 1 / -1; }
+.galeria img { display: block; width: 100%; height: auto; border-radius: 6px; }
+.tabla-reporte tbody tr:nth-child(even) td { background: #fafbf8; }
+.reporte-periodo { color: var(--muted); }
+.ayuda .galeria { margin-top: 12px; }
