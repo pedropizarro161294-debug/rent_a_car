@@ -18,9 +18,8 @@
 
 {% if graficos %}
 <div class="paneles galeria">
-	{% for g in graficos %}{% if not g.en_tablero %}
-	<section class="panel{% if forloop.first %} ancho{% endif %}">
-		<h2>{{ g.titulo }}</h2>
+	{% for g in graficos %}{% if g.principal %}
+	<section class="panel">
 		<a href="{% url 'reportes:grafico_imagen' g.archivo %}?v={{ g.version }}" target="_blank" rel="noopener" title="Ver en grande">
 			<img src="{% url 'reportes:grafico_imagen' g.archivo %}?v={{ g.version }}" alt="{{ g.titulo }}">
 		</a>
@@ -28,12 +27,11 @@
 	{% endif %}{% endfor %}
 </div>
 <details class="ayuda">
-	<summary>Ver los gráficos del tablero por separado</summary>
+	<summary>Más gráficos</summary>
 	<div class="paneles galeria">
-		{% for g in graficos %}{% if g.en_tablero %}
+		{% for g in graficos %}{% if not g.principal %}
 		<section class="panel">
-			<h2>{{ g.titulo }}</h2>
-			<a href="{% url 'reportes:grafico_imagen' g.archivo %}?v={{ g.version }}" target="_blank" rel="noopener" title="Ver en grande">
+				<a href="{% url 'reportes:grafico_imagen' g.archivo %}?v={{ g.version }}" target="_blank" rel="noopener" title="Ver en grande">
 				<img src="{% url 'reportes:grafico_imagen' g.archivo %}?v={{ g.version }}" alt="{{ g.titulo }}" loading="lazy">
 			</a>
 		</section>

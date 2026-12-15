@@ -4,7 +4,7 @@
 <section class="page-heading">
 	<div>
 		<h1>Reportes</h1>
-		<p class="muted">Del {{ desde|date:"d/m/Y" }} al {{ hasta|date:"d/m/Y" }}</p>
+		<p class="muted">Alquileres registrados del {{ desde|date:"d/m/Y" }} al {{ hasta|date:"d/m/Y" }}</p>
 	</div>
 	<button class="button secondary" type="button" onclick="window.print()">Imprimir</button>
 </section>
@@ -17,9 +17,9 @@
 
 <section class="kpis">
 	<div class="kpi"><span>Alquileres</span><strong>{{ alquileres.cantidad }}</strong></div>
-	<div class="kpi"><span>Facturado</span><strong>${{ facturado|floatformat:"0g" }}</strong></div>
-	<div class="kpi"><span>Cobrado</span><strong>${{ total_cobrado|floatformat:"0g" }}</strong></div>
-	<div class="kpi{% if total_pendiente %} alerta{% endif %}"><span>Falta cobrar</span><strong>${{ total_pendiente|floatformat:"0g" }}</strong>{% if cantidad_con_saldo %}<small>{{ cantidad_con_saldo }} alquiler{{ cantidad_con_saldo|pluralize:"es" }}</small>{% endif %}</div>
+	<div class="kpi"><span>Facturado</span><strong>${{ facturado|floatformat:"0g" }}</strong><small>alquileres + cargos extra</small></div>
+	<div class="kpi"><span>Cobrado</span><strong>${{ total_cobrado|floatformat:"0g" }}</strong><small>pagos de esos alquileres</small></div>
+	<div class="kpi{% if total_pendiente > 0 %} alerta{% endif %}"><span>Falta cobrar</span><strong>${{ total_pendiente|floatformat:"0g" }}</strong><small>Facturado − Cobrado{% if cantidad_con_saldo %} · {{ cantidad_con_saldo }} alquiler{{ cantidad_con_saldo|pluralize:"es" }}{% endif %}</small></div>
 </section>
 
 <div class="paneles">
@@ -58,7 +58,7 @@
 	</section>
 
 	<section class="panel">
-		<h2>Falta cobrar <a class="ver-mas" href="{% url 'alquileres:consulta' %}?saldo=CON_SALDO">Ver todos</a></h2>
+		<h2>Falta cobrar <a class="ver-mas" href="{% url 'alquileres:consulta' %}?saldo=CON_SALDO&amp;fecha_desde={{ desde|date:'Y-m-d' }}&amp;fecha_hasta={{ hasta|date:'Y-m-d' }}">Ver todos</a></h2>
 		{% if con_saldo %}
 		<ol class="top">{% for c, saldo in con_saldo %}<li><a href="{% url 'alquileres:detalle' c.pk %}">{{ c.id_cliente.apellido }}, {{ c.id_cliente.nombre }} <small>{{ c.numero_contrato }}</small></a><b class="texto-saldo">${{ saldo|floatformat:"0g" }}</b></li>{% endfor %}</ol>
 		{% else %}<p class="muted">No hay saldos pendientes.</p>{% endif %}

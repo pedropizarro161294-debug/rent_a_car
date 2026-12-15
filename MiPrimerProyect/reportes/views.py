@@ -6,6 +6,7 @@ from django.shortcuts import render
 from django.utils import timezone
 
 from miprimerapp.models import CargoContrato, ContratoAlquiler, DetalleContrato, Mantenimiento, Pago, Vehiculo
+from alquileres.servicios import anotar_saldo
 from miprimerapp.fechas import entre_fechas
 from usuarios.seguridad import permiso_requerido
 
@@ -31,8 +32,11 @@ def tablero(request):
     contratos = ContratoAlquiler.objects.filter(**entre_fechas("fecha_contrato", desde, hasta))
     validos = contratos.exclude(estado="ANULADO")
     alquileres = validos.aggregate(cantidad=Count("pk"), total=Sum("monto_total"))
-    # Cargos adicionales del período (demora, combustible, mantenimiento cobrado, otros).
-    cargos = CargoContrato.objects.filter(**entre_fechas("fecha_cargo", desde, hasta)).exclude(id_contrato__estado="ANULADO")
+    # Los tres importes se calculan sobre los MISMOS alquileres (los registrados en el período,
+    # sin anulados), así siempre se cumple: Facturado − Cobrado = Falta cobrar.
+    #   Facturado = alquiler + sus cargos extra (demora, combustible, mantenimiento cobrado)
+    #   Cobrado   = pagos registrados de esos alquileres (aunque se hayan pagado después)
+    cargos = CargoContrato.objects.filter(id_contrato__in=validos)
     recargos = cargos.aggregate(total=Sum("importe"))["total"] or 0
     nombres_cargo = dict(CargoContrato.TIPO_CARGO)
     cargos_por_tipo = _barras([
@@ -43,7 +47,7 @@ def tablero(request):
         (texto, contratos.filter(estado=valor).count(), "") for valor, texto in ContratoAlquiler.ESTADO_CONTRATO
     ])
 
-    pagos = Pago.objects.filter(estado="REGISTRADO", **entre_fechas("fecha_pago", desde, hasta))
+    pagos = Pago.objects.filter(estado="REGISTRADO", id_contrato__in=validos)
     medios = dict(Pago.MEDIO_PAGO)
     cobros = _barras([
         (medios.get(c["medio_pago"], c["medio_pago"]), c["total"], f"{c['cantidad']} pago{'s' if c['cantidad'] != 1 else ''}")
@@ -63,14 +67,13 @@ def tablero(request):
         .order_by("-total")[:5]
     )
 
-    # Saldos pendientes de cualquier fecha: lo que falta cobrar hoy (se muestran los 5 mayores).
-    con_saldo = []
-    for contrato in ContratoAlquiler.objects.exclude(estado="ANULADO").select_related("id_cliente"):
-        saldo = contrato.saldo()
-        if saldo > 0:
-            con_saldo.append((contrato, saldo))
-    con_saldo.sort(key=lambda x: x[1], reverse=True)
-    total_pendiente = sum((s for _, s in con_saldo), 0)
+    # Alquileres del período que todavía deben algo (se muestran los 5 mayores).
+    con_saldo = [
+        (c, c.saldo_a_cobrar)
+        for c in anotar_saldo(validos).filter(saldo_a_cobrar__gt=0).select_related("id_cliente").order_by("-saldo_a_cobrar")
+    ]
+    facturado = (alquileres["total"] or 0) + recargos
+    total_pendiente = facturado - total_cobrado
 
     flota = _barras([
         (texto, Vehiculo.objects.filter(estado="ACTIVO", estado_operativo=valor).count(), "")
@@ -95,7 +98,7 @@ def tablero(request):
             "alquileres": alquileres,
             "recargos": recargos,
             "cargos_por_tipo": cargos_por_tipo,
-            "facturado": (alquileres["total"] or 0) + recargos,
+            "facturado": facturado,
             "por_estado": por_estado,
             "cobros": cobros,
             "total_cobrado": total_cobrado,
@@ -187,14 +190,17 @@ from django.views.decorators.http import require_POST  # noqa: E402
 
 CARPETA_ANALITICA = Path(settings.BASE_DIR).parent / "analitica"
 GRAFICOS = [
-    ("5_dashboard_ejecutivo.png", "Tablero general", "Indicadores y gráficos combinados con GridSpec."),
-    ("1_barras_alquileres_por_categoria.png", "Alquileres por mes y categoría", "Barras agrupadas."),
-    ("2_donut_medios_de_pago.png", "Cobros por medio de pago", "Gráfico de dona."),
-    ("3_lineas_facturacion_vs_objetivo.png", "Facturación mensual vs. objetivo", "Líneas con tendencia y media móvil."),
-    ("4_heatmap_dia_hora.png", "Alquileres por día y hora", "Mapa de calor."),
-    ("6_barras_cargos_adicionales.png", "Cargos adicionales por mes", "Demora, combustible faltante y mantenimiento cobrado al cliente (barras apiladas)."),
-    ("7_mantenimiento_por_motivo.png", "Pagos de mantenimiento por motivo", "En qué se gasta y quién lo paga: empresa o cliente."),
+    # Principales (se ven de entrada, de a dos).
+    ("3_lineas_facturacion_vs_objetivo.png", "Facturación mensual"),
+    ("1_barras_alquileres_por_categoria.png", "Alquileres por categoría"),
+    ("2_donut_medios_de_pago.png", "Cobros por medio de pago"),
+    ("6_barras_cargos_adicionales.png", "Cargos extra por mes"),
+    # Más gráficos (desplegable).
+    ("5_dashboard_ejecutivo.png", "Tablero general"),
+    ("4_heatmap_dia_hora.png", "Alquileres por día y hora"),
+    ("7_mantenimiento_por_motivo.png", "Mantenimiento por motivo"),
 ]
+PRINCIPALES = 4
 
 
 def _argumentos_conexion():
@@ -213,13 +219,12 @@ def graficos(request):
     form = RentabilidadForm()  # desde / hasta / categoría para regenerar
     carpeta = CARPETA_ANALITICA / "graficos"
     lista = []
-    for archivo, titulo, detalle in GRAFICOS:
+    for orden, (archivo, titulo) in enumerate(GRAFICOS):
         ruta = carpeta / archivo
         if ruta.exists():
             lista.append({
-                "archivo": archivo, "titulo": titulo, "detalle": detalle, "version": int(ruta.stat().st_mtime),
-                # Los gráficos 1 a 4 ya están dentro del tablero (5): se muestran aparte solo a pedido.
-                "en_tablero": archivo[0] in "1234",
+                "archivo": archivo, "titulo": titulo, "version": int(ruta.stat().st_mtime),
+                "principal": orden < PRINCIPALES,
             })
     generado = max((carpeta / g["archivo"]).stat().st_mtime for g in lista) if lista else None
     return render(request, "reportes/graficos.html", {
