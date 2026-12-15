@@ -60,12 +60,36 @@ class ReglasTests(BaseAlquiler):
         evaluar_reglas_diarias()
         self.assertFalse(Notificacion.objects.filter(tipo="SALDO_PENDIENTE").exists())
 
-    def test_mantenimiento_demorado_solo_para_administrador(self):
+    def test_mantenimiento_demorado_para_administrador_y_taller(self):
         Mantenimiento.objects.create(id_vehiculo=self.v1, id_empleado=self.admin, tipo_mantenimiento="CORRECTIVO",
                                      fecha_mantenimiento=self.hoy - timedelta(days=9), reporte_falla="Frenos")
         evaluar_reglas_diarias()
         avisos = Notificacion.objects.filter(tipo="MANTENIMIENTO_DEMORADO")
-        self.assertEqual([n.destino_perfil.nombre_perfil for n in avisos], ["Administrador"])
+        self.assertEqual(sorted(n.destino_perfil.nombre_perfil for n in avisos), ["Administrador", "Mantenimiento"])
+
+    def test_vehiculo_a_mantenimiento_avisa_al_admin_y_al_taller(self):
+        from mantenimiento.servicios import registrar_mantenimiento
+
+        with self.captureOnCommitCallbacks(execute=True):
+            m = registrar_mantenimiento(self.v1, tipo="CORRECTIVO", fecha=self.hoy, reporte_falla="Ruido en los frenos",
+                                        plan="", usuario=self.empleado)
+        avisos = Notificacion.objects.filter(tipo="VEHICULO_A_MANTENIMIENTO", referencia=f"mantenimiento:{m.pk}")
+        self.assertEqual(sorted(n.destino_perfil.nombre_perfil for n in avisos), ["Administrador", "Mantenimiento"])
+        self.assertIn(self.v1.patente, avisos[0].mensaje)
+        self.assertIn("Ruido en los frenos", avisos[0].mensaje)
+
+    def test_alquiler_devuelto_con_deuda_no_se_avisa_como_vencido(self):
+        contrato = self.alquilar(self.hoy - timedelta(days=5), self.hoy - timedelta(days=2))
+        servicios.registrar_pago(contrato, importe=contrato.saldo(), medio_pago="EFECTIVO", datos_tarjeta="",
+                                 comprobante_bancario="", usuario=self.empleado)
+        estado = dict(estado_vehiculo="Sin daños", nivel_combustible="LLENO")
+        servicios.registrar_entrega(contrato, self.v1, usuario=self.empleado, kilometraje=1000, **estado)
+        servicios.registrar_recepcion(contrato, self.v1, usuario=self.empleado, kilometraje=1100, otros_cargos=0,
+                                      informe_devolucion="", requiere_mantenimiento=False, **estado)
+        contrato.refresh_from_db()
+        self.assertEqual(contrato.estado, "EN_CURSO")  # debe la demora: no se finaliza
+        evaluar_reglas_diarias()
+        self.assertFalse(Notificacion.objects.filter(tipo="ALQUILER_VENCIDO").exists())
 
     def test_regla_desactivada(self):
         Mantenimiento.objects.create(id_vehiculo=self.v1, id_empleado=self.admin, tipo_mantenimiento="CORRECTIVO",

@@ -461,6 +461,14 @@ def actualizar_finalizacion(contrato, usuario):
         registrar(usuario, contrato, antes, "MODIFICACION", f"Alquiler {contrato.numero_contrato} reabierto: el cliente tiene saldo a cobrar")
 
 
+def reabrir_finalizados_con_saldo(contratos=None):
+    """Deja EN_CURSO los alquileres FINALIZADO que todavía tienen saldo a cobrar
+    (lo usan los comandos de datos de ejemplo para respetar la regla)."""
+    contratos = ContratoAlquiler.objects.all() if contratos is None else contratos
+    ids = list(anotar_saldo(contratos.filter(estado="FINALIZADO")).filter(saldo_a_cobrar__gt=0).values_list("pk", flat=True))
+    return ContratoAlquiler.objects.filter(pk__in=ids).update(estado="EN_CURSO", fecha_finalizacion=None)
+
+
 def _agregar_cargo(recepcion, tipo, concepto, cantidad, precio_unitario, importe, usuario):
     return CargoContrato.objects.create(
         id_contrato=recepcion.id_contrato,

@@ -4,7 +4,8 @@ Cada regla lee sus umbrales de la tabla `configuracion` (nada está escrito en e
 y, si la condición se cumple, crea una notificación para cada perfil destino.
 
 Cuándo se evalúan:
-  * Tiempo real: PAGO_INUSUAL se evalúa al registrar cada pago.
+  * Tiempo real: PAGO_INUSUAL se evalúa al registrar cada pago y
+    VEHICULO_A_MANTENIMIENTO cuando un vehículo entra al taller.
   * Job diario: ALQUILER_VENCIDO, SALDO_PENDIENTE y MANTENIMIENTO_DEMORADO dependen del
     paso del tiempo. Se evalúan con `python manage.py evaluar_alertas` (Programador de
     tareas de Windows / cron) y, por si el job no corre, automáticamente con el primer
@@ -218,4 +219,26 @@ def regla_pago_inusual(pago):
     return notificar(
         "PAGO_INUSUAL", f"pago:{pago.pk}", mensaje, regla=regla,
         enlace=reverse("alquileres:detalle", args=[contrato.pk]),
+    )
+
+
+def regla_vehiculo_a_mantenimiento(mantenimiento):
+    """Un vehículo entró a mantenimiento (orden nueva o devolución con fallas):
+    se avisa al Administrador y al perfil Mantenimiento."""
+    regla = "vehiculo_a_mantenimiento"
+    if not _activa(regla):
+        return []
+    vehiculo = mantenimiento.id_vehiculo
+    motivo = mantenimiento.reporte_falla or mantenimiento.plan_mantenimiento or ""
+    origen = ""
+    if mantenimiento.id_recepcion_id:
+        origen = f" al devolverse el alquiler {mantenimiento.id_recepcion.id_contrato.numero_contrato}"
+    mensaje = (
+        f"El vehículo {vehiculo.patente} ({vehiculo.marca} {vehiculo.modelo}) entró a mantenimiento "
+        f"{mantenimiento.get_tipo_mantenimiento_display().lower()}{origen}."
+        + (f" Motivo: {motivo}" if motivo else "")
+    )
+    return notificar(
+        "VEHICULO_A_MANTENIMIENTO", f"mantenimiento:{mantenimiento.pk}", mensaje, regla=regla,
+        enlace=reverse("mantenimiento:detalle", args=[mantenimiento.pk]),
     )

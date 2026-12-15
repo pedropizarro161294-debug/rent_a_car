@@ -14,6 +14,7 @@ from django.utils import timezone
 from alquileres.servicios import actualizar_finalizacion, cambiar_estado_operativo, pesos, redondear
 from auditoria.servicios import instantanea, registrar
 from miprimerapp.models import CargoContrato, HistorialMantenimiento, Mantenimiento, Vehiculo
+from notificaciones.reglas import regla_vehiculo_a_mantenimiento
 
 
 def registrar_mantenimiento(vehiculo, *, tipo, fecha, reporte_falla, plan, usuario, recepcion=None):
@@ -41,6 +42,8 @@ def registrar_mantenimiento(vehiculo, *, tipo, fecha, reporte_falla, plan, usuar
             cambiar_estado_operativo(
                 vehiculo, "EN_MANTENIMIENTO", usuario, f"Mantenimiento {mantenimiento.pk} ({origen})"
             )
+        # Aviso en tiempo real al Administrador y al perfil Mantenimiento.
+        transaction.on_commit(lambda: regla_vehiculo_a_mantenimiento(mantenimiento))
     return mantenimiento
 
 
