@@ -54,14 +54,13 @@ class DiferenciaCombustibleTests(CircuitoBase):
         )
         self.assertEqual((filas[self.v2.pk]["texto"], filas[self.v2.pk]["cargo"]), ("Faltan 60 L", Decimal("210000.00")))
         ingresar(self.client, self.admin.nombre_usuario)
-        for url in (
-            reverse("alquileres:detalle", args=[self.contrato.pk]),
-            reverse("alquileres:comprobante", args=[self.contrato.pk]),
-        ):
-            r = self.client.get(url)
-            self.assertContains(r, "Sobran 60 L", msg_prefix=url)
-            self.assertContains(r, "Faltan 60 L", msg_prefix=url)
-        self.assertContains(r, "Sin cargo")  # comprobante
+        r = self.client.get(reverse("alquileres:detalle", args=[self.contrato.pk]))
+        self.assertContains(r, "Sobran 60 L")
+        self.assertContains(r, "Faltan 60 L")
+        # El comprobante muestra el combustible solo como cargo adicional.
+        r = self.client.get(reverse("alquileres:comprobante", args=[self.contrato.pk]))
+        self.assertNotContains(r, "Faltan 60 L")
+        self.assertContains(r, "Cargo por combustible")
 
     def test_mismo_nivel_sin_diferencia(self):
         self.recibir(self.v1, nivel_combustible="1/4")

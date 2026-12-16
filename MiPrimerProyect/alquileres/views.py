@@ -276,7 +276,6 @@ def comprobante(request, pk):
             "contrato": contrato,
             "detalles": contrato.detalles.select_related("id_vehiculo__id_categoria"),
             "cargos": contrato.cargos.select_related("id_vehiculo"),
-            "combustible": [r for r in servicios.vehiculos_del_contrato(contrato) if r["combustible"]],
             "pagos": contrato.pagos.filter(estado="REGISTRADO"),
             "tasa_iva": servicios.TASA_IVA,
         },
