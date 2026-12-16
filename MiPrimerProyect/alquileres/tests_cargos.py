@@ -526,3 +526,18 @@ class ReparacionAlDevolverTests(CircuitoBase):
     def test_reparacion_sin_falla_no_se_acepta(self):
         with self.assertRaises(ValidationError):
             self.recibir(self.v1, costo_reparacion=Decimal("5000"))
+
+
+class ComprobantePagosTests(CircuitoBase):
+    """El comprobante muestra cómo pagó el cliente: cada pago con su medio."""
+
+    def test_pagos_por_medio(self):
+        mitad = (self.contrato.saldo() / 2).quantize(Decimal("0.01"))
+        self.pagar(importe=mitad, medio_pago="TRANSFERENCIA", comprobante_bancario="TRF-1")
+        self.pagar(medio_pago="TARJETA", datos_tarjeta="4321")
+        ingresar(self.client, self.admin.nombre_usuario)
+        r = self.client.get(reverse("alquileres:comprobante", args=[self.contrato.pk]))
+        self.assertContains(r, "Pagos")
+        self.assertContains(r, "Transferencia")
+        self.assertContains(r, "Tarjeta")
+        self.assertContains(r, "Total pagado")
