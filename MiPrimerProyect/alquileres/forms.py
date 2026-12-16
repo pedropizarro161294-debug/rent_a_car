@@ -289,7 +289,7 @@ class RecepcionForm(forms.Form):
         initial=0,
     )
     otros_cargos = forms.DecimalField(
-        label="Otros cargos ($, IVA incluido)",
+        label="Otros cargos ($)",
         required=False,
         min_value=0,
         max_digits=12,
