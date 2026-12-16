@@ -481,3 +481,40 @@ class FallaSinRepararTests(CircuitoBase):
         self.assertRedirects(r, reverse("alquileres:detalle", args=[self.contrato.pk]))
         self.v1.refresh_from_db()
         self.assertEqual(self.v1.estado_operativo, "EN_MANTENIMIENTO")
+
+
+class ReparacionAlDevolverTests(CircuitoBase):
+    """La reparación se cobra al devolver, junto con combustible y otros cargos: un solo pago."""
+
+    def setUp(self):
+        super().setUp()
+        type(self.v1).objects.filter(pk=self.v1.pk).update(capacidad_tanque=50)
+        self.pagar()
+        self.entregar(self.v1)
+        self.entregar(self.v2)
+        self.recibir(self.v2)
+
+    def test_un_solo_pago_y_no_se_cobra_dos_veces(self):
+        recepcion = self.recibir(
+            self.v1, nivel_combustible="1/2", informe_devolucion="Luces de posición quemadas",
+            costo_reparacion=Decimal("30000"), otros_cargos=Decimal("10000"), concepto_otros_cargos="Limpieza",
+        )
+        # 87500 combustible + 10000 limpieza + 30000 reparación
+        self.assertEqual(self.contrato.saldo(), Decimal("127500.00"))
+        self.assertEqual(recepcion.importe_recargo, Decimal("127500.00"))
+        cargo = CargoContrato.objects.get(tipo_cargo="MANTENIMIENTO")
+        self.assertEqual(cargo.concepto, "Pago por luces de posición quemadas")
+        mantenimiento = recepcion.mantenimientos.get()
+        self.assertEqual(cargo.id_mantenimiento, mantenimiento)
+        self.pagar()
+        self.contrato.refresh_from_db()
+        self.assertEqual(self.contrato.estado, "FINALIZADO")
+        with self.assertRaises(ValidationError):
+            mant.finalizar_mantenimiento(mantenimiento, descripcion="Cambio de lámparas", costo=30000,
+                                         usuario=self.admin, cobrar_al_cliente=True)
+        mant.finalizar_mantenimiento(mantenimiento, descripcion="Cambio de lámparas", costo=30000, usuario=self.admin)
+        self.assertEqual(self.contrato.saldo(), 0)
+
+    def test_reparacion_sin_falla_no_se_acepta(self):
+        with self.assertRaises(ValidationError):
+            self.recibir(self.v1, costo_reparacion=Decimal("5000"))

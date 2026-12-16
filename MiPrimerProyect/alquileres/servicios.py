@@ -396,7 +396,7 @@ def litros(valor):
 
 def registrar_recepcion(
     contrato, vehiculo, *, kilometraje, nivel_combustible, estado_vehiculo, informe_devolucion,
-    otros_cargos, usuario, concepto_otros_cargos="", requiere_mantenimiento=False,
+    otros_cargos, usuario, concepto_otros_cargos="", requiere_mantenimiento=False, costo_reparacion=0,
 ):
     # Import local para evitar dependencia circular (mantenimiento usa cambiar_estado_operativo).
     from mantenimiento.servicios import registrar_mantenimiento
@@ -417,6 +417,11 @@ def registrar_recepcion(
             raise ValidationError("Los otros cargos no pueden ser negativos.")
         # Regla: si se anota una falla al devolver, el vehículo va sí o sí a mantenimiento correctivo.
         requiere_mantenimiento = requiere_mantenimiento or bool((informe_devolucion or "").strip())
+        costo_reparacion = redondear(costo_reparacion or 0)
+        if costo_reparacion < 0:
+            raise ValidationError("La reparación a cobrar no puede ser negativa.")
+        if costo_reparacion > 0 and not (informe_devolucion or "").strip():
+            raise ValidationError("Describí la falla que se cobra.")
         if requiere_mantenimiento and not (informe_devolucion or "").strip():
             raise ValidationError("Describí la falla en el informe para enviar el vehículo a mantenimiento.")
 
@@ -458,7 +463,7 @@ def registrar_recepcion(
             _agregar_cargo(recepcion, "OTRO", concepto_otros_cargos, 1, otros_cargos, otros_cargos, usuario)
 
         if requiere_mantenimiento:
-            registrar_mantenimiento(
+            mantenimiento = registrar_mantenimiento(
                 vehiculo,
                 tipo="CORRECTIVO",
                 fecha=timezone.localdate(),
@@ -467,6 +472,18 @@ def registrar_recepcion(
                 usuario=usuario,
                 recepcion=recepcion,
             )
+            # La reparación se cobra junto con los otros cargos de la devolución (un solo pago).
+            if costo_reparacion > 0:
+                from mantenimiento.servicios import concepto_por_defecto
+
+                cargo = _agregar_cargo(
+                    recepcion, "MANTENIMIENTO", concepto_por_defecto(mantenimiento),
+                    1, costo_reparacion, costo_reparacion, usuario,
+                )
+                cargo.id_mantenimiento = mantenimiento
+                cargo.save(update_fields=["id_mantenimiento"])
+                Recepcion.objects.filter(pk=recepcion.pk).update(importe_recargo=recargo + costo_reparacion)
+                recepcion.importe_recargo = recargo + costo_reparacion
         else:
             cambiar_estado_operativo(vehiculo, "DISPONIBLE", usuario, f"Devolución del contrato {contrato.numero_contrato}")
 
