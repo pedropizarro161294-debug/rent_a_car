@@ -102,13 +102,15 @@ def _contrato(pk):
 @permiso_requerido("alquileres.consultar")
 def detalle(request, pk):
     contrato = _contrato(pk)
+    renglones = servicios.vehiculos_del_contrato(contrato)
     return render(
         request,
         "alquileres/detalle.html",
         {
             "contrato": contrato,
             "detalles": contrato.detalles.select_related("id_vehiculo__id_categoria"),
-            "renglones": servicios.vehiculos_del_contrato(contrato),
+            "renglones": renglones,
+            "combustible": [r for r in renglones if r["combustible"]],
             "pagos": contrato.pagos.select_related("id_empleado"),
             "cargos": contrato.cargos.select_related("id_empleado"),
             "form_anulacion": AnulacionForm(),
@@ -278,6 +280,7 @@ def comprobante(request, pk):
             "contrato": contrato,
             "detalles": contrato.detalles.select_related("id_vehiculo__id_categoria"),
             "cargos": contrato.cargos.select_related("id_vehiculo"),
+            "combustible": [r for r in servicios.vehiculos_del_contrato(contrato) if r["combustible"]],
             "pagos": contrato.pagos.filter(estado="REGISTRADO"),
             "tasa_iva": servicios.TASA_IVA,
         },

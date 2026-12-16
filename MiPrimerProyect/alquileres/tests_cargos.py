@@ -31,6 +31,45 @@ class CalculoCombustibleTests(CircuitoBase):
         self.assertEqual(servicios.precio_litro_combustible(), Decimal("4200.00"))
 
 
+class DiferenciaCombustibleTests(CircuitoBase):
+    """Salió / volvió / diferencia. Si vuelve con más, no se cobra ni se devuelve dinero."""
+
+    def setUp(self):
+        super().setUp()
+        type(self.v1).objects.filter(pk=self.v1.pk).update(capacidad_tanque=80)
+        type(self.v2).objects.filter(pk=self.v2.pk).update(capacidad_tanque=80)
+        self.pagar()
+        servicios.registrar_entrega(self.contrato, self.v1, usuario=self.empleado, **{**ESTADO, "nivel_combustible": "1/4"})
+        self.entregar(self.v2)
+
+    def test_vuelve_con_mas_sin_cargo_y_con_menos_se_cobra(self):
+        self.recibir(self.v1, nivel_combustible="LLENO")  # 1/4 -> lleno: sobran 60 L
+        self.recibir(self.v2, nivel_combustible="1/4")  # lleno -> 1/4: faltan 60 L x 3500
+        self.assertEqual(CargoContrato.objects.get().importe, Decimal("210000.00"))
+        self.assertEqual(self.contrato.saldo(), Decimal("210000.00"))
+        filas = {r["vehiculo"].pk: r["combustible"] for r in servicios.vehiculos_del_contrato(self.contrato)}
+        self.assertEqual(
+            (filas[self.v1.pk]["salio"], filas[self.v1.pk]["volvio"], filas[self.v1.pk]["texto"], filas[self.v1.pk]["cargo"]),
+            ("1/4", "Lleno", "Sobran 60 L", None),
+        )
+        self.assertEqual((filas[self.v2.pk]["texto"], filas[self.v2.pk]["cargo"]), ("Faltan 60 L", Decimal("210000.00")))
+        ingresar(self.client, self.admin.nombre_usuario)
+        for url in (
+            reverse("alquileres:detalle", args=[self.contrato.pk]),
+            reverse("alquileres:comprobante", args=[self.contrato.pk]),
+        ):
+            r = self.client.get(url)
+            self.assertContains(r, "Sobran 60 L", msg_prefix=url)
+            self.assertContains(r, "Sin cargo (no se reintegra)", msg_prefix=url)
+            self.assertContains(r, "Faltan 60 L", msg_prefix=url)
+
+    def test_mismo_nivel_sin_diferencia(self):
+        self.recibir(self.v1, nivel_combustible="1/4")
+        fila = servicios.vehiculos_del_contrato(self.contrato)[0]["combustible"]
+        self.assertEqual((fila["texto"], fila["cargo"]), ("Igual", None))
+        self.assertIsNone(servicios.vehiculos_del_contrato(self.contrato)[1]["combustible"])  # todavía no volvió
+
+
 class CargoCombustibleTests(CircuitoBase):
     def setUp(self):
         super().setUp()

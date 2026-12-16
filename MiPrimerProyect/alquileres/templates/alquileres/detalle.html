@@ -79,6 +79,20 @@
 	</table>
 </section>
 
+{% if combustible %}
+<h2 class="section-title">Combustible</h2>
+<section class="table-wrap">
+	<table>
+		<thead><tr><th>Patente</th><th>Salió</th><th>Volvió</th><th>Diferencia</th><th class="num">Cargo</th></tr></thead>
+		<tbody>
+		{% for r in combustible %}{% with c=r.combustible %}
+		<tr><td><span class="person">{{ r.vehiculo.patente }}</span></td><td>{{ c.salio }}</td><td>{{ c.volvio }}</td><td>{{ c.texto }}</td><td class="num">{% if c.cargo %}${{ c.cargo|floatformat:"2g" }}{% elif c.sobra %}Sin cargo (no se reintegra){% else %}Sin cargo{% endif %}</td></tr>
+		{% endwith %}{% endfor %}
+		</tbody>
+	</table>
+</section>
+{% endif %}
+
 {% if cargos %}
 <h2 class="section-title">Cargos adicionales</h2>
 <section class="table-wrap">

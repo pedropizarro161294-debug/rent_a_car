@@ -70,6 +70,13 @@
 		<tr class="total"><td>Total</td><td class="num">${{ contrato.monto_total|floatformat:"2g" }}</td></tr>
 	</table>
 	{% if contrato.estado != "ANULADO" %}
+	{% if combustible %}
+	<h3>Combustible</h3>
+	<table>
+		<thead><tr><th>Patente</th><th>Salió</th><th>Volvió</th><th>Diferencia</th><th class="num">Cargo</th></tr></thead>
+		<tbody>{% for r in combustible %}{% with c=r.combustible %}<tr><td>{{ r.vehiculo.patente }}</td><td>{{ c.salio }}</td><td>{{ c.volvio }}</td><td>{{ c.texto }}</td><td class="num">{% if c.cargo %}${{ c.cargo|floatformat:"2g" }}{% elif c.sobra %}Sin cargo (no se reintegra){% else %}Sin cargo{% endif %}</td></tr>{% endwith %}{% endfor %}</tbody>
+	</table>
+	{% endif %}
 	{% if cargos %}
 	<h3>Cargos adicionales</h3>
 	<table>
