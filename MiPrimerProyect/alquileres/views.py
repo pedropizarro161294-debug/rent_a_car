@@ -110,7 +110,6 @@ def detalle(request, pk):
             "contrato": contrato,
             "detalles": contrato.detalles.select_related("id_vehiculo__id_categoria"),
             "renglones": renglones,
-            "combustible": [r for r in renglones if r["combustible"]],
             "pagos": contrato.pagos.select_related("id_empleado"),
             "cargos": contrato.cargos.select_related("id_empleado"),
             "form_anulacion": AnulacionForm(),

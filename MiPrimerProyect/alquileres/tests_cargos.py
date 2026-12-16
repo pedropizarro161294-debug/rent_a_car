@@ -60,8 +60,8 @@ class DiferenciaCombustibleTests(CircuitoBase):
         ):
             r = self.client.get(url)
             self.assertContains(r, "Sobran 60 L", msg_prefix=url)
-            self.assertContains(r, "Sin cargo", msg_prefix=url)
             self.assertContains(r, "Faltan 60 L", msg_prefix=url)
+        self.assertContains(r, "Sin cargo")  # comprobante
 
     def test_mismo_nivel_sin_diferencia(self):
         self.recibir(self.v1, nivel_combustible="1/4")
