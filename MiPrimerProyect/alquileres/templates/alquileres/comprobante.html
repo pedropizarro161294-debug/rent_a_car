@@ -81,6 +81,14 @@
 	{% if cargos %}<table class="totales">
 		<tr class="total"><td>Total final</td><td class="num">${{ contrato.total_a_pagar|floatformat:"2g" }}</td></tr>
 	</table>{% endif %}
+	{% if pagos %}
+	<h3>Pagos</h3>
+	<table>
+		<thead><tr><th>Fecha</th><th>Concepto</th><th>Medio</th><th class="num">Importe</th></tr></thead>
+		<tbody>{% for p in pagos %}<tr><td>{{ p.fecha_pago|date:"d/m/Y" }}</td><td>{{ p.concepto|default:"—" }}</td><td>{{ p.get_medio_pago_display }}</td><td class="num">${{ p.importe|floatformat:"2g" }}</td></tr>{% endfor %}
+		<tr><td colspan="3" class="num"><b>Total pagado</b></td><td class="num"><b>${{ contrato.total_pagado|floatformat:"2g" }}</b></td></tr></tbody>
+	</table>
+	{% endif %}
 	{% endif %}
 	{% if contrato.estado == "ANULADO" %}
 	<div class="nota">Anulado el {{ contrato.fecha_anulacion|date:"d/m/Y H:i" }} por {{ contrato.id_empleado_anulacion.nombre_usuario }}. Motivo: {{ contrato.motivo_anulacion }}</div>
