@@ -64,7 +64,7 @@
 				{% else %}—{% endif %}
 			</td>
 			<td>
-				{% with c=r.combustible %}{% if c %}{{ c.salio }} → {{ c.volvio }}<br><span{% if c.falta %} class="falta"{% endif %}>{{ c.texto }}</span>{% elif r.entrega %}{{ r.entrega.get_nivel_combustible_display }}{% else %}—{% endif %}{% endwith %}
+				{% with c=r.combustible %}{% if c %}<span{% if c.falta %} class="falta"{% endif %}>{{ c.texto }}</span>{% else %}—{% endif %}{% endwith %}
 			</td>
 		</tr>
 		{% endfor %}
