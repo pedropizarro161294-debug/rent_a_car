@@ -77,16 +77,17 @@
 <h2 class="section-title">Cargos adicionales</h2>
 <section class="table-wrap">
 	<table>
-		<thead><tr><th>Concepto</th><th class="num">Cantidad</th><th class="num">Importe</th></tr></thead>
+		<thead><tr><th>Patente</th><th>Concepto</th><th class="num">Cantidad</th><th class="num">Importe</th></tr></thead>
 		<tbody>
 		{% for c in cargos %}
 		<tr>
+			<td><span class="person">{{ c.id_vehiculo.patente }}</span></td>
 			<td>{{ c.concepto }}{% if c.id_mantenimiento_id and "mantenimiento.gestionar" in permisos %} <a href="{% url 'mantenimiento:detalle' c.id_mantenimiento_id %}">Orden {{ c.id_mantenimiento_id }}</a>{% endif %}</td>
 			<td class="num">{{ c.cantidad|floatformat:"-2" }}{% if c.tipo_cargo == "COMBUSTIBLE" %} L{% elif c.tipo_cargo == "DEMORA" %} día{{ c.cantidad|pluralize }}{% endif %}</td>
 			<td class="num">${{ c.importe|floatformat:"2g" }}</td>
 		</tr>
 		{% endfor %}
-		<tr><td colspan="2" class="num"><b>Total</b></td><td class="num"><b>${{ contrato.total_recargos|floatformat:"2g" }}</b></td></tr>
+		<tr><td colspan="3" class="num"><b>Total</b></td><td class="num"><b>${{ contrato.total_recargos|floatformat:"2g" }}</b></td></tr>
 		</tbody>
 	</table>
 </section>

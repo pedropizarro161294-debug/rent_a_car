@@ -111,7 +111,7 @@ def detalle(request, pk):
             "detalles": contrato.detalles.select_related("id_vehiculo__id_categoria"),
             "renglones": renglones,
             "pagos": contrato.pagos.select_related("id_empleado"),
-            "cargos": contrato.cargos.select_related("id_empleado"),
+            "cargos": contrato.cargos.select_related("id_vehiculo").order_by("id_vehiculo__patente", "fecha_cargo", "pk"),
             "form_anulacion": AnulacionForm(),
         },
     )
@@ -174,7 +174,7 @@ def registrar_pago(request, pk):
     return render(
         request,
         "alquileres/pago.html",
-        {"contrato": contrato, "form": form, "saldo": saldo, "cargos": contrato.cargos.select_related("id_vehiculo")},
+        {"contrato": contrato, "form": form, "saldo": saldo, "cargos": contrato.cargos.select_related("id_vehiculo").order_by("id_vehiculo__patente", "fecha_cargo", "pk")},
     )
 
 
@@ -279,7 +279,7 @@ def comprobante(request, pk):
         {
             "contrato": contrato,
             "detalles": contrato.detalles.select_related("id_vehiculo__id_categoria"),
-            "cargos": contrato.cargos.select_related("id_vehiculo"),
+            "cargos": contrato.cargos.select_related("id_vehiculo").order_by("id_vehiculo__patente", "fecha_cargo", "pk"),
             "pagos": contrato.pagos.filter(estado="REGISTRADO"),
             "tasa_iva": servicios.TASA_IVA,
         },

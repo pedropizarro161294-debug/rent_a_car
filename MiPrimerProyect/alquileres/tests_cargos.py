@@ -157,16 +157,16 @@ class MotivoPagoMantenimientoTests(CircuitoBase):
         self.m = Mantenimiento.objects.get()
 
     def test_motivo_por_defecto_y_cobro_al_cliente(self):
-        self.assertEqual(mant.concepto_por_defecto(self.m), "Pago por luz de giro izquierda quemada")
+        self.assertEqual(mant.concepto_por_defecto(self.m), "Luz de giro izquierda quemada")
         mant.finalizar_mantenimiento(
             self.m, descripcion="Cambio de lámpara", costo=Decimal("15000"), usuario=self.admin, cobrar_al_cliente=True,
         )
         self.m.refresh_from_db()
-        self.assertEqual(self.m.concepto_pago, "Pago por luz de giro izquierda quemada")
+        self.assertEqual(self.m.concepto_pago, "Luz de giro izquierda quemada")
         cargo = CargoContrato.objects.get()
         self.assertEqual((cargo.tipo_cargo, cargo.importe, cargo.id_mantenimiento), ("MANTENIMIENTO", Decimal("15000.00"), self.m))
         self.assertEqual(self.contrato.saldo(), Decimal("15000.00"))
-        self.assertIn("Pago por luz de giro izquierda quemada", HistorialMantenimiento.objects.get().detalle)
+        self.assertIn("Luz de giro izquierda quemada", HistorialMantenimiento.objects.get().detalle)
         pago = self.pagar()
         self.assertEqual(pago.concepto, "Cargos adicionales")
 
@@ -202,7 +202,7 @@ class MotivoPagoMantenimientoTests(CircuitoBase):
         ingresar(self.client, self.admin.nombre_usuario)
         url = reverse("mantenimiento:detalle", args=[self.m.pk])
         r = self.client.get(url)
-        self.assertContains(r, "Pago por luz de giro izquierda quemada")  # motivo sugerido
+        self.assertContains(r, "Luz de giro izquierda quemada")  # motivo sugerido
         self.assertContains(r, "Cobrar al cliente")
         r = self.client.post(url, {
             "descripcion": "Cambio de lámpara de giro", "costo": "15000",
@@ -226,7 +226,7 @@ class MotivoPagoMantenimientoTests(CircuitoBase):
         ingresar(self.client, self.admin.nombre_usuario)
         r = self.client.get(reverse("mantenimiento:detalle", args=[otro.pk]))
         self.assertNotContains(r, "Cobrar al cliente")
-        self.assertContains(r, "Pago por service 10.000 km")
+        self.assertContains(r, "Service 10.000 km")
 
 
 class PanelesTests(CircuitoBase):
@@ -301,7 +301,7 @@ class ComandoDatosCargosTests(CircuitoBase):
         cargos = CargoContrato.objects.filter(id_contrato__condiciones=MARCA)
         self.assertEqual(cargos.filter(tipo_cargo="COMBUSTIBLE").count(), 7)
         self.assertEqual(cargos.filter(tipo_cargo="MANTENIMIENTO").count(), 2)
-        self.assertTrue(Mantenimiento.objects.filter(concepto_pago="Pago por luz de giro izquierda quemada").exists())
+        self.assertTrue(Mantenimiento.objects.filter(concepto_pago="Luz de giro izquierda quemada").exists())
         self.assertTrue(Mantenimiento.objects.filter(estado="PENDIENTE", reporte_falla="Luz de stop trasera quemada").exists())
         self.assertIn("venció ayer", salida.getvalue())
         with self.assertRaises(CommandError):
@@ -503,7 +503,7 @@ class ReparacionAlDevolverTests(CircuitoBase):
         self.assertEqual(self.contrato.saldo(), Decimal("127500.00"))
         self.assertEqual(recepcion.importe_recargo, Decimal("127500.00"))
         cargo = CargoContrato.objects.get(tipo_cargo="MANTENIMIENTO")
-        self.assertEqual(cargo.concepto, "Pago por luces de posición quemadas")
+        self.assertEqual(cargo.concepto, "Luces de posición quemadas")
         mantenimiento = recepcion.mantenimientos.get()
         self.assertEqual(cargo.id_mantenimiento, mantenimiento)
         self.pagar()

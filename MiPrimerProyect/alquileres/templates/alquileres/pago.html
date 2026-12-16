@@ -16,7 +16,11 @@
 	{% endif %}
 	{% if cargos %}
 	<p class="section-title"><b>{% if contrato.estado == "CONFIRMADO" %}Cargos adicionales del alquiler:{% else %}Cargos a cobrar por la devolución:{% endif %}</b></p>
-	<ul>{% for c in cargos %}<li>{{ c.concepto }}: ${{ c.importe|floatformat:"2g" }}</li>{% endfor %}</ul>
+	{% regroup cargos by id_vehiculo as por_vehiculo %}
+	{% for grupo in por_vehiculo %}
+	<p><b>{{ grupo.grouper.patente }}</b> · {{ grupo.grouper.marca }} {{ grupo.grouper.modelo }}</p>
+	<ul>{% for c in grupo.list %}<li>{{ c.concepto }}: ${{ c.importe|floatformat:"2g" }}</li>{% endfor %}</ul>
+	{% endfor %}
 	<p>Total cargos adicionales: <b>${{ contrato.total_recargos|floatformat:"2g" }}</b></p>
 	{% endif %}
 	<form method="post" novalidate>

@@ -296,7 +296,7 @@ def rentabilidad_vehiculos(desde, hasta, categoria=None):
 # ---------------------------------------------------------------- 4. Cargos adicionales por concepto
 def cargos_adicionales(desde, hasta, tipo=""):
     """Cada cargo extra con su concepto (p. ej. "Cargo por combustible: 25 L faltantes",
-    "Pago por luz de giro quemada"), cuánto ya se cobró de su contrato y el saldo."""
+    "Luz de giro quemada"), cuánto ya se cobró de su contrato y el saldo."""
     cargos = (
         CargoContrato.objects.filter(**entre_fechas("fecha_cargo", desde, hasta))
         .exclude(id_contrato__estado="ANULADO")

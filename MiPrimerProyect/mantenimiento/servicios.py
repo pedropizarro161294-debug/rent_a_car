@@ -3,7 +3,7 @@
     1. Registrar el mantenimiento (preventivo, o correctivo desde una devolución con fallas)
        -> el vehículo queda EN_MANTENIMIENTO y no se puede alquilar.
     2. Finalizarlo con el trabajo realizado, su costo y el motivo del pago
-       ("Pago por luz de giro quemada") -> pasa al historial del vehículo y, si no tiene
+       ("Luz de giro quemada") -> pasa al historial del vehículo y, si no tiene
        otro pendiente, vuelve a DISPONIBLE. Si la falla viene de una devolución, el costo se
        puede cobrar al cliente: queda como cargo del contrato con ese mismo concepto.
 """
@@ -48,10 +48,10 @@ def registrar_mantenimiento(vehiculo, *, tipo, fecha, reporte_falla, plan, usuar
 
 
 def concepto_por_defecto(mantenimiento, descripcion=""):
-    """"Pago por <falla o trabajo>", p. ej. "Pago por luz de giro izquierda quemada"."""
+    """La falla o el trabajo, p. ej. "Luz de giro izquierda quemada"."""
     texto = (mantenimiento.reporte_falla or descripcion or mantenimiento.plan_mantenimiento or "mantenimiento").strip()
     texto = texto.splitlines()[0].rstrip(".")
-    return f"Pago por {texto[:1].lower()}{texto[1:]}"[:255]
+    return f"{texto[:1].upper()}{texto[1:]}"[:255]
 
 
 def finalizar_mantenimiento(mantenimiento, *, descripcion, costo, usuario, concepto_pago="", cobrar_al_cliente=False):
