@@ -10,6 +10,7 @@
 </section>
 <section class="form-panel">
 	{% if saldo > 0 and not form.non_field_errors %}<div class="form-errors">El alquiler tiene saldo pendiente de ${{ saldo|floatformat:"2g" }}. Registrá el pago antes de entregar.</div>{% endif %}
+	{% if falla %}<div class="form-errors">Falla sin reparar ({{ falla.fecha_recepcion|date:"d/m/Y" }}): {{ falla.informe_devolucion }}</div>{% endif %}
 	<p class="notice">Último kilometraje: {{ ultimo_km }} km.</p>
 	<form method="post" novalidate>
 		{% csrf_token %}

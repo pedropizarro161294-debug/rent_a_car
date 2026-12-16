@@ -207,7 +207,11 @@ def entregar(request, pk, vehiculo_pk):
     contrato = _contrato(pk)
     vehiculo = _vehiculo_del_contrato(contrato, vehiculo_pk)
     ultimo_km = servicios.ultimo_kilometraje(vehiculo)
-    form = EntregaForm(request.POST or None, initial={"kilometraje": ultimo_km})
+    falla = servicios.falla_sin_reparar(vehiculo)
+    inicial = {"kilometraje": ultimo_km}
+    if falla:
+        inicial["estado_vehiculo"] = falla.informe_devolucion.strip()[:255]
+    form = EntregaForm(request.POST or None, initial=inicial)
     if request.method == "POST" and form.is_valid():
         try:
             servicios.registrar_entrega(contrato, vehiculo, usuario=request.usuario, **form.cleaned_data)
@@ -219,7 +223,7 @@ def entregar(request, pk, vehiculo_pk):
     return render(
         request,
         "alquileres/entrega.html",
-        {"contrato": contrato, "vehiculo": vehiculo, "form": form, "ultimo_km": ultimo_km, "saldo": contrato.saldo()},
+        {"contrato": contrato, "vehiculo": vehiculo, "form": form, "ultimo_km": ultimo_km, "saldo": contrato.saldo(), "falla": falla},
     )
 
 
