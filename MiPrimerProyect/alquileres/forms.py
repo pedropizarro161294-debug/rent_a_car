@@ -276,10 +276,9 @@ class RecepcionForm(forms.Form):
     nivel_combustible = forms.ChoiceField(label="Nivel de combustible", choices=NIVELES_COMBUSTIBLE, initial="LLENO")
     estado_vehiculo = forms.CharField(label="Estado del vehículo", max_length=255, initial="Sin daños")
     informe_devolucion = forms.CharField(
-        label="Informe de devolución",
+        label="Falla detectada",
         required=False,
-        widget=forms.Textarea(attrs={"rows": 3}),
-        help_text="Daños, faltantes o fallas detectadas.",
+        widget=forms.Textarea(attrs={"rows": 3, "placeholder": "Si tiene una falla, va a mantenimiento correctivo"}),
     )
     otros_cargos = forms.DecimalField(
         label="Otros cargos ($, IVA incluido)",
@@ -296,16 +295,8 @@ class RecepcionForm(forms.Form):
         max_length=200,
         help_text="Obligatorio si hay otros cargos. Ej.: Limpieza de tapizado.",
     )
-    requiere_mantenimiento = forms.BooleanField(
-        label="Enviar a mantenimiento (correctivo)",
-        required=False,
-        help_text="El vehículo queda en mantenimiento y no se puede alquilar hasta que se finalice.",
-    )
-
     def clean(self):
         datos = super().clean()
-        if datos.get("requiere_mantenimiento") and not (datos.get("informe_devolucion") or "").strip():
-            self.add_error("informe_devolucion", "Describí la falla para enviar el vehículo a mantenimiento.")
         if datos.get("otros_cargos") and len((datos.get("concepto_otros_cargos") or "").strip()) < 3:
             self.add_error("concepto_otros_cargos", "Indicá por qué se cobran los otros cargos.")
         return datos

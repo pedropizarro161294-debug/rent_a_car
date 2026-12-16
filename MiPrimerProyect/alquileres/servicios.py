@@ -396,7 +396,7 @@ def litros(valor):
 
 def registrar_recepcion(
     contrato, vehiculo, *, kilometraje, nivel_combustible, estado_vehiculo, informe_devolucion,
-    otros_cargos, requiere_mantenimiento, usuario, concepto_otros_cargos="",
+    otros_cargos, usuario, concepto_otros_cargos="", requiere_mantenimiento=False,
 ):
     # Import local para evitar dependencia circular (mantenimiento usa cambiar_estado_operativo).
     from mantenimiento.servicios import registrar_mantenimiento
@@ -415,6 +415,8 @@ def registrar_recepcion(
         otros_cargos = redondear(otros_cargos or 0)
         if otros_cargos < 0:
             raise ValidationError("Los otros cargos no pueden ser negativos.")
+        # Regla: si se anota una falla al devolver, el vehículo va sí o sí a mantenimiento correctivo.
+        requiere_mantenimiento = requiere_mantenimiento or bool((informe_devolucion or "").strip())
         if requiere_mantenimiento and not (informe_devolucion or "").strip():
             raise ValidationError("Describí la falla en el informe para enviar el vehículo a mantenimiento.")
 

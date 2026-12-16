@@ -247,7 +247,7 @@ def recibir(request, pk, vehiculo_pk):
             texto = f"Devolución de {vehiculo.patente} registrada."
             if recepcion.importe_recargo:
                 texto += f" Saldo a cobrar: ${floatformat(recepcion.importe_recargo, '2g')}."
-            if form.cleaned_data["requiere_mantenimiento"]:
+            if recepcion.mantenimientos.exists():
                 texto += " Va a mantenimiento."
             contrato.refresh_from_db()
             if contrato.estado == "FINALIZADO":

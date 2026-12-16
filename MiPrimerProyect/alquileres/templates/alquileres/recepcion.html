@@ -26,7 +26,7 @@
 		{% if form.non_field_errors %}<div class="form-errors">{{ form.non_field_errors }}</div>{% endif %}
 		<div class="form-grid">
 			{% for field in form %}
-			<div class="campo{% if field.name == 'informe_devolucion' or field.name == 'estado_vehiculo' or field.name == 'requiere_mantenimiento' %} full{% endif %}">{% if field.name == 'requiere_mantenimiento' %}<label>{{ field }} {{ field.label }}</label>{% else %}{{ field.label_tag }}{{ field }}{% endif %}{{ field.errors }}</div>
+			<div class="campo{% if field.name == 'informe_devolucion' or field.name == 'estado_vehiculo' %} full{% endif %}">{{ field.label_tag }}{{ field }}{{ field.errors }}</div>
 			{% endfor %}
 		</div>
 		<div class="form-actions"><a class="button secondary" href="{% url 'alquileres:detalle' contrato.pk %}">Volver</a><button class="button" type="submit">Registrar devolución</button></div>
