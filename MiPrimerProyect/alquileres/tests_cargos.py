@@ -449,7 +449,7 @@ class CombustibleFueraDelMenuTests(CircuitoBase):
 
 
 class FallaSinRepararTests(CircuitoBase):
-    """Falla anotada al devolver sin enviar a mantenimiento: se ve en el detalle y en la próxima entrega."""
+    """Si se anota una falla al devolver, el vehículo va sí o sí a mantenimiento correctivo."""
 
     def setUp(self):
         super().setUp()
@@ -457,23 +457,27 @@ class FallaSinRepararTests(CircuitoBase):
         self.entregar(self.v1)
         self.entregar(self.v2)
 
-    def test_se_ve_en_detalle_y_avisa_en_la_proxima_entrega(self):
-        self.recibir(self.v1, informe_devolucion="Luz de posición derecha quemada")
-        self.recibir(self.v2)
-        self.assertEqual(servicios.falla_sin_reparar(self.v1).informe_devolucion, "Luz de posición derecha quemada")
-        self.assertIsNone(servicios.falla_sin_reparar(self.v2))
-        ingresar(self.client, self.admin.nombre_usuario)
-        r = self.client.get(reverse("alquileres:detalle", args=[self.contrato.pk]))
-        self.assertContains(r, "Luz de posición derecha quemada")
-        otro = servicios.registrar_alquiler(
-            cliente=self.cliente, vehiculos=[self.v1], fecha_inicio=self.hoy + timedelta(days=5),
-            fecha_fin=self.hoy + timedelta(days=7), porcentaje_descuento=0, condiciones="", usuario=self.empleado,
-        )
-        with mock.patch("django.utils.timezone.localdate", return_value=self.hoy + timedelta(days=5)):
-            r = self.client.get(reverse("alquileres:entregar", args=[otro.pk, self.v1.pk]))
-        self.assertContains(r, "Falla sin reparar")
-        self.assertContains(r, 'value="Luz de posición derecha quemada"')
-
-    def test_si_va_a_mantenimiento_no_avisa(self):
-        self.recibir(self.v1, informe_devolucion="Ruido en frenos", requiere_mantenimiento=True)
+    def test_falla_al_devolver_va_a_mantenimiento(self):
+        recepcion = self.recibir(self.v1, informe_devolucion="Luz de posición derecha quemada")
+        mantenimiento = recepcion.mantenimientos.get()
+        self.assertEqual((mantenimiento.tipo_mantenimiento, mantenimiento.estado), ("CORRECTIVO", "PENDIENTE"))
+        self.v1.refresh_from_db()
+        self.assertEqual(self.v1.estado_operativo, "EN_MANTENIMIENTO")
         self.assertIsNone(servicios.falla_sin_reparar(self.v1))
+
+    def test_sin_falla_queda_disponible(self):
+        recepcion = self.recibir(self.v2)
+        self.assertFalse(recepcion.mantenimientos.exists())
+        self.v2.refresh_from_db()
+        self.assertEqual(self.v2.estado_operativo, "DISPONIBLE")
+
+    def test_pantalla_sin_casilla(self):
+        ingresar(self.client, self.empleado.nombre_usuario)
+        url = reverse("alquileres:recibir", args=[self.contrato.pk, self.v1.pk])
+        r = self.client.get(url)
+        self.assertNotContains(r, "requiere_mantenimiento")
+        self.assertContains(r, "Falla detectada")
+        r = self.client.post(url, {**ESTADO, "kilometraje": 1300, "informe_devolucion": "Espejo roto", "otros_cargos": "0"})
+        self.assertRedirects(r, reverse("alquileres:detalle", args=[self.contrato.pk]))
+        self.v1.refresh_from_db()
+        self.assertEqual(self.v1.estado_operativo, "EN_MANTENIMIENTO")
