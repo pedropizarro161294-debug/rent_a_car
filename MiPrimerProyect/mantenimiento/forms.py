@@ -42,7 +42,7 @@ class FinalizarMantenimientoForm(forms.Form):
         label="Motivo del pago",
         required=False,
         max_length=200,
-        help_text="Por qué se pagó. Ej.: Pago por luz de giro quemada. Se muestra en el comprobante y los reportes.",
+        help_text="Por qué se pagó. Ej.: Luz de giro quemada. Se muestra en el comprobante y los reportes.",
     )
     cobrar_al_cliente = forms.BooleanField(
         label="Cobrar al cliente",

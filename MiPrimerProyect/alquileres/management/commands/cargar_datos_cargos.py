@@ -5,8 +5,8 @@
 #   - capacidad del tanque de cada vehículo según su categoría (si sigue en 50 L);
 #   - alquileres ya devueltos con distintos niveles de tanque (3/4, 1/2, 1/4, reserva),
 #     uno con demora y uno que vuelve lleno (sin cargo);
-#   - mantenimientos con su motivo: "Pago por luz de giro izquierda quemada" (cobrado al
-#     cliente y pagado), "Pago por espejo retrovisor derecho roto" (cobrado, pendiente de
+#   - mantenimientos con su motivo: "Luz de giro izquierda quemada" (cobrado al
+#     cliente y pagado), "Espejo retrovisor derecho roto" (cobrado, pendiente de
 #     pago), y otros pagados por la empresa;
 #   - para mostrar en vivo: un alquiler vencido ayer listo para "Recibir" (con demora y
 #     combustible) y un mantenimiento pendiente de una devolución listo para finalizar y
@@ -48,9 +48,9 @@ HISTORIA = [
     (60, 2, 0, "3/4", None, None, None, False, True),
     (50, 3, 0, "LLENO", None, None, None, False, True),
     (42, 5, 0, "RESERVA", None, None, None, False, True),
-    (35, 3, 0, "LLENO", "Luz de giro izquierda quemada", 15000, "Pago por luz de giro izquierda quemada", True, True),
-    (28, 2, 1, "1/2", "Espejo retrovisor derecho roto", 42000, "Pago por espejo retrovisor derecho roto", True, False),
-    (21, 3, 0, "3/4", "Ruido en los frenos delanteros", 68000, "Pago por cambio de pastillas de freno", False, True),
+    (35, 3, 0, "LLENO", "Luz de giro izquierda quemada", 15000, "Luz de giro izquierda quemada", True, True),
+    (28, 2, 1, "1/2", "Espejo retrovisor derecho roto", 42000, "Espejo retrovisor derecho roto", True, False),
+    (21, 3, 0, "3/4", "Ruido en los frenos delanteros", 68000, "Cambio de pastillas de freno", False, True),
 ]
 
 
@@ -243,7 +243,7 @@ class Command(BaseCommand):
                 plan_mantenimiento="Cambio de aceite y filtros",
             )
             self.finalizar_mantenimiento(mantenimiento, dia, "Cambio de aceite y filtros realizado", 95000,
-                                         "Pago por cambio de aceite y filtros", False)
+                                         "Cambio de aceite y filtros", False)
 
     def para_recibir_en_vivo(self, usados):
         """Alquiler en curso que venció ayer: al recibirlo se ven la demora y el combustible."""

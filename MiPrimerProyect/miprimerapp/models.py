@@ -225,7 +225,7 @@ class Pago(models.Model):
     comprobante_bancario = models.CharField(db_column="COMPROBANTE_BANCARIO", max_length=100, blank=True, null=True)
     fecha_pago = models.DateTimeField(db_column="FECHA_PAGO", default=timezone.now)
     estado = models.CharField(db_column="ESTADO", max_length=15, choices=ESTADO_PAGO, default="REGISTRADO")
-    # Qué se está pagando: "Alquiler A-00000012", "Cargo por combustible", "Pago por luz de giro quemada"...
+    # Qué se está pagando: "Alquiler A-00000012", "Cargo por combustible", "Luz de giro quemada"...
     concepto = models.CharField(db_column="CONCEPTO", max_length=255, blank=True, null=True)
 
     class Meta:
@@ -433,7 +433,7 @@ class Mantenimiento(models.Model):
     plan_mantenimiento = models.TextField(db_column="PLAN_MANTENIMIENTO", blank=True, null=True)
     descripcion = models.TextField(db_column="DESCRIPCION", blank=True, null=True)
     costo = models.DecimalField(db_column="COSTO", max_digits=12, decimal_places=2, default=0)
-    # Motivo del pago del mantenimiento, p. ej. "Pago por luz de giro quemada".
+    # Motivo del pago del mantenimiento, p. ej. "Luz de giro quemada".
     concepto_pago = models.CharField(db_column="CONCEPTO_PAGO", max_length=255, blank=True, null=True)
     fecha_finalizacion = models.DateTimeField(db_column="FECHA_FINALIZACION", blank=True, null=True)
     estado = models.CharField(db_column="ESTADO", max_length=15, choices=ESTADO_MANTENIMIENTO, default="PENDIENTE")
@@ -467,7 +467,7 @@ class HistorialMantenimiento(models.Model):
 
 class CargoContrato(models.Model):
     """Cargo extra de un contrato, con su concepto: recargo por demora, combustible faltante,
-    mantenimiento cobrado al cliente (p. ej. "Pago por luz de giro quemada") u otros.
+    mantenimiento cobrado al cliente (p. ej. "Luz de giro quemada") u otros.
     Suma al total a pagar y al saldo del contrato, y se muestra en el detalle, el comprobante y los reportes."""
 
     TIPO_CARGO = [

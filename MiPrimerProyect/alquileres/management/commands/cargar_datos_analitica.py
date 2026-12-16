@@ -223,7 +223,7 @@ class Command(BaseCommand):
                 costo = int(costo * 1.6)
             mant.descripcion = "Service completo realizado" if tipo == "PREVENTIVO" else f"Reparación: {falla}"
             mant.costo = Decimal(costo)
-            mant.concepto_pago = "Pago por service de 10.000 km" if tipo == "PREVENTIVO" else f"Pago por {falla[:1].lower()}{falla[1:]}"
+            mant.concepto_pago = "Service de 10.000 km" if tipo == "PREVENTIVO" else falla
             mant.estado = "FINALIZADO"
             mant.fecha_finalizacion = self.momento(fin, horas=[16, 17, 18])
             mant.save()
