@@ -73,8 +73,8 @@
 	{% if cargos %}
 	<h3>Cargos adicionales</h3>
 	<table>
-		<thead><tr><th>Fecha</th><th>Concepto</th><th class="num">Cantidad</th><th class="num">Precio unit.</th><th class="num">Importe</th></tr></thead>
-		<tbody>{% for c in cargos %}<tr><td>{{ c.fecha_cargo|date:"d/m/Y" }}</td><td>{{ c.concepto }}</td><td class="num">{{ c.cantidad|floatformat:"-2" }}{% if c.tipo_cargo == "COMBUSTIBLE" %} L{% elif c.tipo_cargo == "DEMORA" %} d{% endif %}</td><td class="num">${{ c.precio_unitario|floatformat:"2g" }}</td><td class="num">${{ c.importe|floatformat:"2g" }}</td></tr>{% endfor %}
+		<thead><tr><th>Patente</th><th>Concepto</th><th class="num">Cantidad</th><th class="num">Precio unit.</th><th class="num">Importe</th></tr></thead>
+		<tbody>{% for c in cargos %}<tr><td>{{ c.id_vehiculo.patente }}</td><td>{{ c.concepto }}</td><td class="num">{{ c.cantidad|floatformat:"-2" }}{% if c.tipo_cargo == "COMBUSTIBLE" %} L{% elif c.tipo_cargo == "DEMORA" %} d{% endif %}</td><td class="num">${{ c.precio_unitario|floatformat:"2g" }}</td><td class="num">${{ c.importe|floatformat:"2g" }}</td></tr>{% endfor %}
 		<tr><td colspan="4" class="num"><b>Total cargos adicionales</b></td><td class="num"><b>${{ contrato.total_recargos|floatformat:"2g" }}</b></td></tr></tbody>
 	</table>
 	{% endif %}
