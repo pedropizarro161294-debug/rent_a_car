@@ -446,3 +446,34 @@ class CombustibleFueraDelMenuTests(CircuitoBase):
         self.assertNotContains(r, f'href="{reverse("alquileres:combustible")}"')
         r = self.client.get(reverse("notificaciones:configuracion"))
         self.assertContains(r, "combustible.precio_litro")
+
+
+class FallaSinRepararTests(CircuitoBase):
+    """Falla anotada al devolver sin enviar a mantenimiento: se ve en el detalle y en la próxima entrega."""
+
+    def setUp(self):
+        super().setUp()
+        self.pagar()
+        self.entregar(self.v1)
+        self.entregar(self.v2)
+
+    def test_se_ve_en_detalle_y_avisa_en_la_proxima_entrega(self):
+        self.recibir(self.v1, informe_devolucion="Luz de posición derecha quemada")
+        self.recibir(self.v2)
+        self.assertEqual(servicios.falla_sin_reparar(self.v1).informe_devolucion, "Luz de posición derecha quemada")
+        self.assertIsNone(servicios.falla_sin_reparar(self.v2))
+        ingresar(self.client, self.admin.nombre_usuario)
+        r = self.client.get(reverse("alquileres:detalle", args=[self.contrato.pk]))
+        self.assertContains(r, "Luz de posición derecha quemada")
+        otro = servicios.registrar_alquiler(
+            cliente=self.cliente, vehiculos=[self.v1], fecha_inicio=self.hoy + timedelta(days=5),
+            fecha_fin=self.hoy + timedelta(days=7), porcentaje_descuento=0, condiciones="", usuario=self.empleado,
+        )
+        with mock.patch("django.utils.timezone.localdate", return_value=self.hoy + timedelta(days=5)):
+            r = self.client.get(reverse("alquileres:entregar", args=[otro.pk, self.v1.pk]))
+        self.assertContains(r, "Falla sin reparar")
+        self.assertContains(r, 'value="Luz de posición derecha quemada"')
+
+    def test_si_va_a_mantenimiento_no_avisa(self):
+        self.recibir(self.v1, informe_devolucion="Ruido en frenos", requiere_mantenimiento=True)
+        self.assertIsNone(servicios.falla_sin_reparar(self.v1))

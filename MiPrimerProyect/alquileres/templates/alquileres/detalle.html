@@ -58,6 +58,7 @@
 			</td>
 			<td>
 				{% if r.recepcion %}{{ r.recepcion.fecha_recepcion|date:"d/m/Y" }} · {{ r.recepcion.kilometraje }} km
+					{% if r.recepcion.informe_devolucion %}<br><span class="falta">{{ r.recepcion.informe_devolucion }}</span>{% endif %}
 					{% with m=r.recepcion.mantenimientos.first %}{% if m %}<br><span class="badge inactive">En mantenimiento</span>{% if "mantenimiento.gestionar" in permisos %} <a href="{% url 'mantenimiento:detalle' m.pk %}">Orden {{ m.pk }}</a>{% endif %}{% endif %}{% endwith %}
 				{% elif r.entrega %}
 					{% if "alquileres.finalizar" in permisos %}<a class="button" href="{% url 'alquileres:recibir' contrato.pk r.vehiculo.pk %}">Recibir</a>{% else %}Pendiente{% endif %}

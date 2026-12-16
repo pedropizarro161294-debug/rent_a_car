@@ -351,6 +351,19 @@ def calcular_cargo_combustible(capacidad_tanque, nivel_entrega, nivel_recepcion,
     return litros, redondear(litros * Decimal(precio_litro))
 
 
+def falla_sin_reparar(vehiculo):
+    """Falla anotada en la última devolución del vehículo que no fue a mantenimiento
+    (ni tuvo un mantenimiento después). None si no hay."""
+    recepcion = Recepcion.objects.filter(id_vehiculo=vehiculo).order_by("-fecha_recepcion", "-pk").first()
+    if recepcion is None or not (recepcion.informe_devolucion or "").strip():
+        return None
+    if recepcion.mantenimientos.exists():
+        return None
+    if vehiculo.mantenimientos.filter(fecha_mantenimiento__gte=timezone.localtime(recepcion.fecha_recepcion).date()).exists():
+        return None
+    return recepcion
+
+
 def diferencia_combustible(vehiculo, entrega, recepcion):
     """Salió / volvió / diferencia de un vehículo ya devuelto (None si todavía no volvió).
     Si vuelve con menos se cobra lo que falta; si vuelve con más no se devuelve dinero."""
