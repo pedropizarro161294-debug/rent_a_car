@@ -37,8 +37,10 @@
 		{% if form.non_field_errors %}<div class="form-errors">{{ form.non_field_errors }}</div>{% endif %}
 		<div class="form-grid">
 			<div class="campo full">{{ form.descripcion.label_tag }}{{ form.descripcion }}{{ form.descripcion.errors }}</div>
+			{% if form.costo %}
 			<div class="campo">{{ form.costo.label_tag }}{{ form.costo }}{{ form.costo.errors }}</div>
 			<div class="campo">{{ form.concepto_pago.label_tag }}{{ form.concepto_pago }}<span class="helptext">{{ form.concepto_pago.help_text }}</span>{{ form.concepto_pago.errors }}</div>
+			{% endif %}
 			{% if form.cobrar_al_cliente %}<div class="campo full"><label>{{ form.cobrar_al_cliente }} {{ form.cobrar_al_cliente.label }} ({{ m.id_recepcion.id_contrato.numero_contrato }})</label><span class="helptext">{{ form.cobrar_al_cliente.help_text }}</span>{{ form.cobrar_al_cliente.errors }}</div>{% endif %}
 		</div>
 		<div class="form-actions"><button class="button" type="submit">Finalizar mantenimiento</button></div>

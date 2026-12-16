@@ -512,7 +512,15 @@ class ReparacionAlDevolverTests(CircuitoBase):
         with self.assertRaises(ValidationError):
             mant.finalizar_mantenimiento(mantenimiento, descripcion="Cambio de lámparas", costo=30000,
                                          usuario=self.admin, cobrar_al_cliente=True)
-        mant.finalizar_mantenimiento(mantenimiento, descripcion="Cambio de lámparas", costo=30000, usuario=self.admin)
+        # En la pantalla del taller no se vuelve a pedir el costo: se toma lo cobrado.
+        ingresar(self.client, self.admin.nombre_usuario)
+        url = reverse("mantenimiento:detalle", args=[mantenimiento.pk])
+        r = self.client.get(url)
+        self.assertNotContains(r, 'name="costo"')
+        self.client.post(url, {"descripcion": "Cambio de lámparas"})
+        mantenimiento.refresh_from_db()
+        self.assertEqual((mantenimiento.estado, mantenimiento.costo), ("FINALIZADO", Decimal("30000.00")))
+        self.assertEqual(mantenimiento.concepto_pago, "Luces de posición quemadas")
         self.assertEqual(self.contrato.saldo(), 0)
 
     def test_reparacion_sin_falla_no_se_acepta(self):
