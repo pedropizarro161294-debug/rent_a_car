@@ -280,6 +280,8 @@ def vehiculos_del_contrato(contrato):
             "entrega": entregas.get(detalle.id_vehiculo_id),
             "recepcion": recepciones.get(detalle.id_vehiculo_id),
         })
+    for r in renglones:
+        r["combustible"] = diferencia_combustible(r["vehiculo"], r["entrega"], r["recepcion"])
     return renglones
 
 
@@ -347,6 +349,31 @@ def calcular_cargo_combustible(capacidad_tanque, nivel_entrega, nivel_recepcion,
         return Decimal("0.00"), Decimal("0.00")
     litros = redondear(Decimal(capacidad_tanque) * diferencia)
     return litros, redondear(litros * Decimal(precio_litro))
+
+
+def diferencia_combustible(vehiculo, entrega, recepcion):
+    """Salió / volvió / diferencia de un vehículo ya devuelto (None si todavía no volvió).
+    Si vuelve con menos se cobra lo que falta; si vuelve con más no se devuelve dinero."""
+    if entrega is None or recepcion is None:
+        return None
+    fraccion = (
+        FRACCION_COMBUSTIBLE.get(entrega.nivel_combustible, Decimal("1"))
+        - FRACCION_COMBUSTIBLE.get(recepcion.nivel_combustible, Decimal("1"))
+    )
+    cantidad = redondear(Decimal(vehiculo.capacidad_tanque) * abs(fraccion))
+    if fraccion > 0:
+        texto, cargo = f"Faltan {litros(cantidad)} L", recepcion.importe_combustible
+    elif fraccion < 0:
+        texto, cargo = f"Sobran {litros(cantidad)} L", None
+    else:
+        texto, cargo = "Igual", None
+    return {
+        "salio": entrega.get_nivel_combustible_display(),
+        "volvio": recepcion.get_nivel_combustible_display(),
+        "texto": texto,
+        "cargo": cargo,
+        "falta": fraccion > 0,
+    }
 
 
 def litros(valor):

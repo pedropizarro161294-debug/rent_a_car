@@ -102,13 +102,14 @@ def _contrato(pk):
 @permiso_requerido("alquileres.consultar")
 def detalle(request, pk):
     contrato = _contrato(pk)
+    renglones = servicios.vehiculos_del_contrato(contrato)
     return render(
         request,
         "alquileres/detalle.html",
         {
             "contrato": contrato,
             "detalles": contrato.detalles.select_related("id_vehiculo__id_categoria"),
-            "renglones": servicios.vehiculos_del_contrato(contrato),
+            "renglones": renglones,
             "pagos": contrato.pagos.select_related("id_empleado"),
             "cargos": contrato.cargos.select_related("id_empleado"),
             "form_anulacion": AnulacionForm(),
@@ -239,17 +240,14 @@ def recibir(request, pk, vehiculo_pk):
         except ValidationError as error:
             form.add_error(None, error)
         else:
-            texto = f"Se registró la devolución de {vehiculo.patente}."
+            texto = f"Devolución de {vehiculo.patente} registrada."
             if recepcion.importe_recargo:
-                detalle = ", ".join(f"{c.concepto} ${floatformat(c.importe, '2g')}" for c in recepcion.cargos.all())
-                texto += f" Cargos: {detalle} (queda como saldo a cobrar)."
+                texto += f" Saldo a cobrar: ${floatformat(recepcion.importe_recargo, '2g')}."
             if form.cleaned_data["requiere_mantenimiento"]:
-                texto += " El vehículo quedó en mantenimiento."
+                texto += " Va a mantenimiento."
             contrato.refresh_from_db()
             if contrato.estado == "FINALIZADO":
-                texto += " Se recibieron todos los vehículos: el alquiler quedó finalizado."
-            elif contrato.todos_recibidos():
-                texto += " Se recibieron todos los vehículos, pero el cliente tiene saldo: el alquiler se finaliza cuando lo pague."
+                texto += " Alquiler finalizado."
             messages.success(request, texto)
             return redirect("alquileres:detalle", pk=contrato.pk)
     return render(
@@ -278,6 +276,7 @@ def comprobante(request, pk):
             "contrato": contrato,
             "detalles": contrato.detalles.select_related("id_vehiculo__id_categoria"),
             "cargos": contrato.cargos.select_related("id_vehiculo"),
+            "combustible": [r for r in servicios.vehiculos_del_contrato(contrato) if r["combustible"]],
             "pagos": contrato.pagos.filter(estado="REGISTRADO"),
             "tasa_iva": servicios.TASA_IVA,
         },
