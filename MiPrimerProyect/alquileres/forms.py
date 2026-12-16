@@ -303,6 +303,11 @@ class RecepcionForm(forms.Form):
         max_length=200,
         help_text="Obligatorio si hay otros cargos. Ej.: Limpieza de tapizado.",
     )
+    field_order = [
+        "kilometraje", "nivel_combustible", "estado_vehiculo", "informe_devolucion",
+        "concepto_otros_cargos", "costo_reparacion", "otros_cargos",
+    ]
+
     def clean(self):
         datos = super().clean()
         if datos.get("costo_reparacion") and not (datos.get("informe_devolucion") or "").strip():
