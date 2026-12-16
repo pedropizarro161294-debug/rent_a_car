@@ -78,6 +78,8 @@ def finalizar_mantenimiento(mantenimiento, *, descripcion, costo, usuario, conce
                 raise ValidationError("Solo se cobra al cliente un mantenimiento que viene de una devolución con fallas.")
             if costo <= 0:
                 raise ValidationError("Para cobrarle al cliente indicá el costo del mantenimiento.")
+            if mantenimiento.cargos.exists():
+                raise ValidationError("La reparación ya se le cobró al cliente en la devolución.")
         antes = instantanea(mantenimiento)
         mantenimiento.descripcion = descripcion
         mantenimiento.costo = costo

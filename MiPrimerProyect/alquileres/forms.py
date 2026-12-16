@@ -280,8 +280,16 @@ class RecepcionForm(forms.Form):
         required=False,
         widget=forms.Textarea(attrs={"rows": 3, "placeholder": "Si tiene una falla, va a mantenimiento correctivo"}),
     )
+    costo_reparacion = forms.DecimalField(
+        label="Reparación a cobrar ($)",
+        required=False,
+        min_value=0,
+        max_digits=12,
+        decimal_places=2,
+        initial=0,
+    )
     otros_cargos = forms.DecimalField(
-        label="Otros cargos ($, IVA incluido)",
+        label="Otros cargos ($)",
         required=False,
         min_value=0,
         max_digits=12,
@@ -295,8 +303,15 @@ class RecepcionForm(forms.Form):
         max_length=200,
         help_text="Obligatorio si hay otros cargos. Ej.: Limpieza de tapizado.",
     )
+    field_order = [
+        "kilometraje", "nivel_combustible", "estado_vehiculo", "informe_devolucion",
+        "concepto_otros_cargos", "costo_reparacion", "otros_cargos",
+    ]
+
     def clean(self):
         datos = super().clean()
+        if datos.get("costo_reparacion") and not (datos.get("informe_devolucion") or "").strip():
+            self.add_error("informe_devolucion", "Describí la falla que se cobra.")
         if datos.get("otros_cargos") and len((datos.get("concepto_otros_cargos") or "").strip()) < 3:
             self.add_error("concepto_otros_cargos", "Indicá por qué se cobran los otros cargos.")
         return datos

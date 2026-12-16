@@ -56,7 +56,8 @@ class FinalizarMantenimientoForm(forms.Form):
             from .servicios import concepto_por_defecto
 
             self.fields["concepto_pago"].initial = concepto_por_defecto(mantenimiento)
-            if not mantenimiento.id_recepcion_id:
+            # Sin devolución, o ya cobrado al cliente al recibir el vehículo: no se vuelve a cobrar.
+            if not mantenimiento.id_recepcion_id or mantenimiento.cargos.exists():
                 del self.fields["cobrar_al_cliente"]
 
     def clean(self):
