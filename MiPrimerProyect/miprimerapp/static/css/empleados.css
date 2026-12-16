@@ -1429,3 +1429,6 @@ select[data-autocompletar][hidden], .autocompletar-lista[hidden] { display: none
 .lista-datos td { padding: 7px 0; border-bottom: 1px solid var(--line); font-size: 14.5px; }
 .lista-datos tr:last-child td { border-bottom: 0; }
 .lista-datos td.num { width: 1%; white-space: nowrap; padding-left: 18px; }
+
+/* Falta de combustible: en rojo. */
+.falta { color: var(--coral); font-weight: 700; }

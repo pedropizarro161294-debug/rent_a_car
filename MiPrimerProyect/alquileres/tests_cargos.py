@@ -60,7 +60,7 @@ class DiferenciaCombustibleTests(CircuitoBase):
         ):
             r = self.client.get(url)
             self.assertContains(r, "Sobran 60 L", msg_prefix=url)
-            self.assertContains(r, "Sin cargo (no se reintegra)", msg_prefix=url)
+            self.assertContains(r, "Sin cargo", msg_prefix=url)
             self.assertContains(r, "Faltan 60 L", msg_prefix=url)
 
     def test_mismo_nivel_sin_diferencia(self):
@@ -138,7 +138,7 @@ class CargoCombustibleTests(CircuitoBase):
         ingresar(self.client, self.empleado.nombre_usuario)
         url = reverse("alquileres:recibir", args=[self.contrato.pk, self.v1.pk])
         r = self.client.get(url)
-        self.assertContains(r, "3.500,00 por litro")
+        self.assertContains(r, "Combustible volvió")
         r = self.client.post(url, {**ESTADO, "kilometraje": 1300, "nivel_combustible": "1/2", "otros_cargos": "0"})
         self.assertRedirects(r, reverse("alquileres:detalle", args=[self.contrato.pk]))
         self.assertEqual(self.contrato.saldo(), Decimal("87500.00"))

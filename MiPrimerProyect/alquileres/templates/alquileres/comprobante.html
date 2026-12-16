@@ -74,7 +74,7 @@
 	<h3>Combustible</h3>
 	<table>
 		<thead><tr><th>Patente</th><th>Salió</th><th>Volvió</th><th>Diferencia</th><th class="num">Cargo</th></tr></thead>
-		<tbody>{% for r in combustible %}{% with c=r.combustible %}<tr><td>{{ r.vehiculo.patente }}</td><td>{{ c.salio }}</td><td>{{ c.volvio }}</td><td>{{ c.texto }}</td><td class="num">{% if c.cargo %}${{ c.cargo|floatformat:"2g" }}{% elif c.sobra %}Sin cargo (no se reintegra){% else %}Sin cargo{% endif %}</td></tr>{% endwith %}{% endfor %}</tbody>
+		<tbody>{% for r in combustible %}{% with c=r.combustible %}<tr><td>{{ r.vehiculo.patente }}</td><td>{{ c.salio }}</td><td>{{ c.volvio }}</td><td>{{ c.texto }}</td><td class="num">{% if c.cargo %}${{ c.cargo|floatformat:"2g" }}{% else %}Sin cargo{% endif %}</td></tr>{% endwith %}{% endfor %}</tbody>
 	</table>
 	{% endif %}
 	{% if cargos %}

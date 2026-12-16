@@ -10,27 +10,23 @@
 </section>
 <section class="form-panel">
 	<div class="ficha">
-		<div><span>Salió el</span><strong>{{ entrega.fecha_entrega|date:"d/m/Y H:i" }}</strong></div>
-		<div><span>Kilometraje de salida</span><strong>{{ entrega.kilometraje }} km</strong></div>
+		<div><span>Salió el</span><strong>{{ entrega.fecha_entrega|date:"d/m/Y" }}</strong></div>
+		<div><span>Km de salida</span><strong>{{ entrega.kilometraje }}</strong></div>
 		<div><span>Estado de salida</span><strong>{{ entrega.estado_vehiculo }}</strong></div>
+		<div><span>Demora</span><strong>{% if dias_demora %}{{ dias_demora }} día{{ dias_demora|pluralize }} · ${{ recargo_demora|floatformat:"2g" }}{% else %}No{% endif %}</strong></div>
 	</div>
-	{% if dias_demora %}
-	<p class="notice">Se devuelve con <b>{{ dias_demora }} día{{ dias_demora|pluralize }} de demora</b>: se suma un recargo de ${{ recargo_demora|floatformat:"2g" }} (tarifa diaria + IVA) al saldo del alquiler.</p>
-	{% else %}
-	<p class="notice">Se devuelve en término: no hay recargo por demora.</p>
-	{% endif %}
 	<div class="ficha" id="aviso-combustible" data-capacidad="{{ vehiculo.capacidad_tanque }}" data-precio="{{ precio_litro|stringformat:'s' }}" data-salida="{{ entrega.nivel_combustible }}">
-		<div><span>Combustible al salir</span><strong>{{ entrega.get_nivel_combustible_display }}</strong>Tanque de {{ vehiculo.capacidad_tanque }} L</div>
-		<div><span>Combustible al volver</span><strong id="comb-volvio">—</strong></div>
+		<div><span>Combustible salió</span><strong>{{ entrega.get_nivel_combustible_display }}</strong></div>
+		<div><span>Combustible volvió</span><strong id="comb-volvio">—</strong></div>
 		<div><span>Diferencia</span><strong id="comb-diferencia">—</strong></div>
-		<div><span>Cargo por combustible</span><strong id="comb-cargo">—</strong><span id="comb-nota">${{ precio_litro|floatformat:"2g" }} por litro faltante</span></div>
+		<div><span>Cargo</span><strong id="comb-cargo">—</strong></div>
 	</div>
 	<form method="post" novalidate>
 		{% csrf_token %}
 		{% if form.non_field_errors %}<div class="form-errors">{{ form.non_field_errors }}</div>{% endif %}
 		<div class="form-grid">
 			{% for field in form %}
-			<div class="campo{% if field.name == 'informe_devolucion' or field.name == 'estado_vehiculo' or field.name == 'requiere_mantenimiento' %} full{% endif %}">{% if field.name == 'requiere_mantenimiento' %}<label>{{ field }} {{ field.label }}</label>{% else %}{{ field.label_tag }}{{ field }}{% endif %}{% if field.help_text %}<span class="helptext">{{ field.help_text }}</span>{% endif %}{{ field.errors }}</div>
+			<div class="campo{% if field.name == 'informe_devolucion' or field.name == 'estado_vehiculo' or field.name == 'requiere_mantenimiento' %} full{% endif %}">{% if field.name == 'requiere_mantenimiento' %}<label>{{ field }} {{ field.label }}</label>{% else %}{{ field.label_tag }}{{ field }}{% endif %}{{ field.errors }}</div>
 			{% endfor %}
 		</div>
 		<div class="form-actions"><a class="button secondary" href="{% url 'alquileres:detalle' contrato.pk %}">Volver</a><button class="button" type="submit">Registrar devolución</button></div>
@@ -45,21 +41,21 @@
 	if (!aviso || !select) return;
 	const capacidad = Number(aviso.dataset.capacidad), precio = Number(aviso.dataset.precio);
 	const volvio = document.getElementById("comb-volvio"), dif = document.getElementById("comb-diferencia");
-	const cargo = document.getElementById("comb-cargo"), nota = document.getElementById("comb-nota");
-	const notaPrecio = nota.textContent;
+	const cargo = document.getElementById("comb-cargo");
 	function actualizar() {
 		const fraccion = (niveles[aviso.dataset.salida] || 1) - (niveles[select.value] || 1);
 		const litros = Math.round(capacidad * Math.abs(fraccion) * 100) / 100;
 		volvio.textContent = select.options[select.selectedIndex].text;
-		nota.textContent = notaPrecio;
 		if (fraccion > 0) {
 			dif.textContent = "Faltan " + litros.toLocaleString("es-AR") + " L";
+			dif.className = cargo.className = "falta";
 			cargo.textContent = "$" + (litros * precio).toLocaleString("es-AR", {minimumFractionDigits: 2, maximumFractionDigits: 2});
 		} else if (fraccion < 0) {
+			dif.className = cargo.className = "";
 			dif.textContent = "Sobran " + litros.toLocaleString("es-AR") + " L";
 			cargo.textContent = "Sin cargo";
-			nota.textContent = "No se reintegra dinero";
 		} else {
+			dif.className = cargo.className = "";
 			dif.textContent = "Igual";
 			cargo.textContent = "Sin cargo";
 		}

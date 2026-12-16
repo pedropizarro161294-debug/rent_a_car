@@ -372,7 +372,7 @@ def diferencia_combustible(vehiculo, entrega, recepcion):
         "volvio": recepcion.get_nivel_combustible_display(),
         "texto": texto,
         "cargo": cargo,
-        "sobra": fraccion < 0,
+        "falta": fraccion > 0,
     }
 
 
