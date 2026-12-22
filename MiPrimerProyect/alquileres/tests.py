@@ -43,8 +43,8 @@ class CalculosTests(TestCase):
         self.assertEqual(r["renglones"], [Decimal("30000.00"), Decimal("15000.00")])
         self.assertEqual(r["subtotal"], Decimal("45000.00"))
         self.assertEqual(r["importe_descuento"], Decimal("4500.00"))
-        self.assertEqual(r["importe_iva"], Decimal("8505.00"))
-        self.assertEqual(r["monto_total"], Decimal("49005.00"))
+        self.assertEqual(r["importe_iva"], Decimal("7028.93"))
+        self.assertEqual(r["monto_total"], Decimal("40500.00"))
 
     def test_mismo_dia_cuenta_un_dia(self):
         hoy = timezone.localdate()
@@ -61,7 +61,7 @@ class RegistrarAlquilerTests(BaseAlquiler):
         self.assertEqual(contrato.id_empleado, self.empleado)
         self.assertEqual(contrato.estado, "CONFIRMADO")
         self.assertEqual(contrato.cantidad_dias, 3)
-        self.assertEqual(contrato.monto_total, Decimal("65340.00"))  # 60000 - 10% + 21% IVA
+        self.assertEqual(contrato.monto_total, Decimal("54000.00"))  # 60000 - 10%, IVA incluido
         self.assertEqual(contrato.detalles.count(), 2)
         self.v1.refresh_from_db()
         self.assertEqual(self.v1.estado_operativo, "ALQUILADO")
@@ -144,7 +144,15 @@ class AnulacionYPermisosTests(BaseAlquiler):
         # Los precios ya tienen el IVA adentro: no se discrimina en ningún renglón.
         self.assertContains(r, "Total (IVA incluido)")
         self.assertNotContains(r, "IVA 21")
-        self.assertContains(r, "$12.100,00")  # tarifa por día: 10000 + IVA
+        self.assertContains(r, "$10.000,00")  # la tarifa cargada, sin sumarle nada
+
+    def test_alquiler_viejo_con_iva_aparte_conserva_su_total(self):
+        self.contrato.detalles.update(tarifa_diaria=Decimal("10000"), subtotal=Decimal("20000"))
+        self.contrato.subtotal, self.contrato.importe_descuento = Decimal("20000"), Decimal("0")
+        self.contrato.importe_iva, self.contrato.monto_total = Decimal("4200"), Decimal("24200")
+        r = servicios.importes_con_iva(self.contrato, self.contrato.detalles.all()[:1])
+        self.assertEqual(r["renglones"][0]["tarifa_diaria"], Decimal("12100.00"))
+        self.assertEqual(r["renglones"][0]["subtotal"], Decimal("24200.00"))
 
     def test_importes_con_iva_cierran_con_el_total(self):
         self.contrato.detalles.update(tarifa_diaria=Decimal("33.33"), subtotal=Decimal("99.99"))

@@ -17,7 +17,7 @@ ESTADO = dict(kilometraje=1000, nivel_combustible="LLENO", estado_vehiculo="Sin 
 class ConsolidadosTests(BaseAlquiler):
     def setUp(self):
         super().setUp()
-        # Alquiler de 2 vehículos por 2 días (48.400 con IVA), pagado, entregado y devuelto
+        # Alquiler de 2 vehículos por 2 días (40.000), pagado, entregado y devuelto
         # con 5.000 de otros cargos impagos; el v2 vuelve con falla y se repara por 7.000.
         self.contrato = servicios.registrar_alquiler(
             cliente=self.cliente, vehiculos=[self.v1, self.v2], fecha_inicio=self.hoy, fecha_fin=self.hoy + timedelta(days=2),
@@ -38,9 +38,9 @@ class ConsolidadosTests(BaseAlquiler):
         r = consolidados.ranking_clientes(self.desde, self.hasta)
         fila = r.filas[0]
         self.assertEqual(fila[1]["t"], "López, Ana")
-        self.assertEqual(fila[3]["t"], "$53.400,00")  # 48.400 + 5.000 de recargo
-        self.assertEqual(fila[4]["t"], "$5.000,00")  # saldo: se cobraron 48.400
-        self.assertEqual(r.totales[3]["t"], "$53.400,00")
+        self.assertEqual(fila[3]["t"], "$45.000,00")  # 40.000 + 5.000 de recargo
+        self.assertEqual(fila[4]["t"], "$5.000,00")  # saldo: se cobraron 40.000
+        self.assertEqual(r.totales[3]["t"], "$45.000,00")
 
     def test_ranking_filtra_por_estado(self):
         self.assertEqual(consolidados.ranking_clientes(self.desde, self.hasta, "CONFIRMADO").filas, [])
@@ -55,7 +55,7 @@ class ConsolidadosTests(BaseAlquiler):
     def test_rentabilidad_resta_costo_de_mantenimiento(self):
         r = consolidados.rentabilidad_vehiculos(self.desde, self.hasta)
         por_patente = {f[0]["t"]: f for f in r.filas}
-        self.assertEqual(por_patente["AC456EF"][4]["t"], "$20.000,00")  # 2 días x 10.000 (sin IVA)
+        self.assertEqual(por_patente["AC456EF"][4]["t"], "$20.000,00")  # 2 días x 10.000
         self.assertEqual(por_patente["AC456EF"][5]["t"], "$7.000,00")
         self.assertEqual(por_patente["AC456EF"][6]["t"], "$13.000,00")
         self.assertEqual(por_patente["AB123CD"][4]["t"], "$25.000,00")  # 20.000 + 5.000 de recargo
@@ -80,8 +80,8 @@ class ConsolidadosTests(BaseAlquiler):
         self.assertContains(r, "Falta cobrar")
         self.assertContains(r, "$5.000")  # cargo de 5.000 impago
         # Los tres números cierran: Facturado − Cobrado = Falta cobrar.
-        self.assertEqual(r.context["facturado"], Decimal("53400.00"))
-        self.assertEqual(r.context["total_cobrado"], Decimal("48400.00"))
+        self.assertEqual(r.context["facturado"], Decimal("45000.00"))
+        self.assertEqual(r.context["total_cobrado"], Decimal("40000.00"))
         self.assertEqual(r.context["total_pendiente"], Decimal("5000.00"))
         self.assertEqual(r.context["cantidad_con_saldo"], 1)
         self.assertContains(r, 'class="lista-datos"')
