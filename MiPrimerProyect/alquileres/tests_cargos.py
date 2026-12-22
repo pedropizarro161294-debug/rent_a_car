@@ -81,14 +81,14 @@ class CargoCombustibleTests(CircuitoBase):
         un_dia_tarde = self.contrato.fecha_fin + timedelta(days=1)
         with mock.patch("django.utils.timezone.localdate", return_value=un_dia_tarde):
             recepcion = self.recibir(self.v1, nivel_combustible="1/2")
-        # Demora: 10000 + IVA = 12100. Combustible: 25 L x 3500 = 87500.
+        # Demora: 1 día x 10000. Combustible: 25 L x 3500 = 87500.
         self.assertEqual((recepcion.litros_faltantes, recepcion.precio_litro), (Decimal("25.00"), Decimal("3500.00")))
         self.assertEqual(recepcion.importe_combustible, Decimal("87500.00"))
-        self.assertEqual(recepcion.importe_recargo, Decimal("99600.00"))
-        self.assertEqual(self.contrato.total_recargos(), Decimal("99600.00"))
-        self.assertEqual(self.contrato.saldo(), Decimal("99600.00"))
+        self.assertEqual(recepcion.importe_recargo, Decimal("97500.00"))
+        self.assertEqual(self.contrato.total_recargos(), Decimal("97500.00"))
+        self.assertEqual(self.contrato.saldo(), Decimal("97500.00"))
         tipos = list(CargoContrato.objects.values_list("tipo_cargo", "importe"))
-        self.assertEqual(tipos, [("DEMORA", Decimal("12100.00")), ("COMBUSTIBLE", Decimal("87500.00"))])
+        self.assertEqual(tipos, [("DEMORA", Decimal("10000.00")), ("COMBUSTIBLE", Decimal("87500.00"))])
         combustible = CargoContrato.objects.get(tipo_cargo="COMBUSTIBLE")
         # Concepto corto: los litros y el precio van en cantidad y precio unitario.
         self.assertEqual(combustible.concepto, "Cargo por combustible")

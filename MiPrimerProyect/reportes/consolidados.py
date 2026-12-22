@@ -213,7 +213,7 @@ def rentabilidad_vehiculos(desde, hasta, categoria=None):
     ids = [v.pk for v in vehiculos]
     dias_periodo = (hasta - desde).days + 1
 
-    # Ingresos: renglones de contratos no anulados del período, netos del descuento (sin IVA).
+    # Ingresos: renglones de contratos no anulados del período, netos del descuento.
     ingresos, dias, alquileres = defaultdict(lambda: CERO), defaultdict(int), defaultdict(int)
     detalles = (
         DetalleContrato.objects.filter(id_vehiculo__in=ids, **entre_fechas("id_contrato__fecha_contrato", desde, hasta))
@@ -258,7 +258,7 @@ def rentabilidad_vehiculos(desde, hasta, categoria=None):
         titulo="Rentabilidad por vehículo",
         procesos="Alquiler + Recepción y Mantenimiento (cargos adicionales) + Mantenimiento (costos)",
         columnas=_columnas("Patente", "Vehículo", "#Alquileres", "#Ocupación", "#Ingresos", "#Mantenimiento", "#Ganancia"),
-        nota=f"Ingresos sin IVA, con descuentos y cargos extra. Ganancia = ingresos − mantenimiento. Ocupación = días alquilado sobre {dias_periodo} días.",
+        nota=f"Ingresos con descuentos y cargos extra. Ganancia = ingresos − mantenimiento. Ocupación = días alquilado sobre {dias_periodo} días.",
     )
     for f in datos:
         v = f["v"]

@@ -46,10 +46,10 @@ class CircuitoBase(BaseAlquiler):
 
 class PagosTests(CircuitoBase):
     def test_pago_en_partes_baja_el_saldo(self):
-        total = self.contrato.monto_total  # 2 vehículos x 2 días x 10000 + IVA = 48400
-        self.assertEqual(total, Decimal("48400.00"))
+        total = self.contrato.monto_total  # 2 vehículos x 2 días x 10000 (IVA incluido) = 40000
+        self.assertEqual(total, Decimal("40000.00"))
         self.pagar(Decimal("10000"))
-        self.assertEqual(self.contrato.saldo(), Decimal("38400.00"))
+        self.assertEqual(self.contrato.saldo(), Decimal("30000.00"))
         self.pagar(medio_pago="TRANSFERENCIA", comprobante_bancario="TRF-991")
         self.assertEqual(self.contrato.saldo(), 0)
 
@@ -138,10 +138,10 @@ class EntregaRecepcionTests(CircuitoBase):
         tres_dias_tarde = self.contrato.fecha_fin + timedelta(days=3)
         with mock.patch("django.utils.timezone.localdate", return_value=tres_dias_tarde):
             recepcion = self.recibir(self.v1, otros_cargos=Decimal("5000"))
-        # 3 días x 10000 + 21 % IVA = 36300, más 5000 de otros cargos.
+        # 3 días x 10000 = 30000, más 5000 de otros cargos.
         self.assertEqual(recepcion.dias_demora, 3)
-        self.assertEqual(recepcion.importe_recargo, Decimal("41300.00"))
-        self.assertEqual(self.contrato.saldo(), Decimal("41300.00"))
+        self.assertEqual(recepcion.importe_recargo, Decimal("35000.00"))
+        self.assertEqual(self.contrato.saldo(), Decimal("35000.00"))
         self.recibir(self.v2)
         self.refrescar()
         # Devolvió todo pero debe el recargo: no se puede finalizar con saldo deudor.
@@ -230,7 +230,7 @@ class ReportesTests(CircuitoBase):
         r = self.client.get(reverse("reportes:tablero"))
         self.assertEqual(r.status_code, 200)
         self.assertEqual(r.context["total_cobrado"], Decimal("10000.00"))
-        self.assertEqual(r.context["total_pendiente"], Decimal("38400.00"))
+        self.assertEqual(r.context["total_pendiente"], Decimal("30000.00"))
         self.assertEqual(r.context["alquileres"]["cantidad"], 1)
         self.assertContains(r, self.contrato.numero_contrato)  # en saldos pendientes
         self.assertContains(r, "Tarjeta")
