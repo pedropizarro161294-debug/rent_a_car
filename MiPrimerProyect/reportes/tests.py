@@ -94,6 +94,16 @@ class ConsolidadosTests(BaseAlquiler):
         self.assertContains(r, "Empresa")  # los 7.000 del rulemán no se cobraron al cliente
         self.assertNotContains(r, "Pago por")
 
+    def test_arreglo_sin_costo_lo_paga_la_empresa(self):
+        self.v2.mantenimientos.update(costo=0)
+        ingresar(self.client, self.admin.nombre_usuario)
+        for filtro in ({}, {"paga": "EMPRESA"}):
+            r = self.client.get(reverse("mantenimiento:consulta"), filtro)
+            self.assertContains(r, "Sin costo")
+            self.assertContains(r, "<td>Empresa</td>", html=True)
+        r = self.client.get(reverse("mantenimiento:consulta"), {"paga": "CLIENTE"})
+        self.assertNotContains(r, "Sin costo")
+
     def test_rentabilidad_restringida_al_administrador(self):
         ingresar(self.client, self.empleado.nombre_usuario)
         r = self.client.get(reverse("reportes:rentabilidad"))

@@ -34,7 +34,7 @@ def consulta(request):
         if d["paga"] == "CLIENTE":
             lista = lista.filter(cargos__isnull=False).distinct()
         elif d["paga"] == "EMPRESA":
-            lista = lista.filter(estado="FINALIZADO", costo__gt=0, cargos__isnull=True)
+            lista = lista.filter(estado="FINALIZADO", cargos__isnull=True)
         if d["vehiculo"]:
             lista = lista.filter(id_vehiculo=d["vehiculo"])
         if d["buscar"].strip():
