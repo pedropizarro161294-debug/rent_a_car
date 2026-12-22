@@ -97,6 +97,27 @@ def calcular_importes(tarifas, dias, porcentaje_descuento):
     }
 
 
+def importes_con_iva(contrato, detalles):
+    """Importes del comprobante con el IVA ya incluido en cada precio.
+
+    El total es siempre el monto_total guardado: si al redondear sobra o falta
+    un centavo, se ajusta en el último renglón para que la suma cierre.
+    """
+    tasa = TASA_IVA if contrato.importe_iva else Decimal("0")
+
+    def con_iva(valor):
+        return redondear(valor + valor * tasa / 100)
+
+    detalles = list(detalles)
+    subtotal = con_iva(contrato.subtotal) if contrato.importe_descuento else contrato.monto_total
+    renglones = [
+        {"detalle": d, "tarifa_diaria": con_iva(d.tarifa_diaria), "subtotal": con_iva(d.subtotal)} for d in detalles
+    ]
+    if renglones:
+        renglones[-1]["subtotal"] += subtotal - sum(r["subtotal"] for r in renglones)
+    return {"renglones": renglones, "subtotal": subtotal, "descuento": subtotal - contrato.monto_total}
+
+
 def registrar_alquiler(*, cliente, vehiculos, fecha_inicio, fecha_fin, porcentaje_descuento, condiciones, usuario):
     ids = sorted(v.pk for v in vehiculos)
     with transaction.atomic():

@@ -27,8 +27,8 @@
 	th, td { padding: 7px 8px; border-bottom: 1px solid #dfe6df; text-align: left; }
 	th { background: #f4f6f1; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; }
 	.num { text-align: right; }
-	.totales { width: 280px; margin: 14px 0 0 auto; }
-	.totales td { border: 0; padding: 4px 8px; }
+	.totales { width: 340px; margin: 14px 0 0 auto; }
+	.totales td { border: 0; padding: 4px 8px; white-space: nowrap; }
 	.totales .total td { border-top: 2px solid #172b2b; font-size: 16px; font-weight: 800; }
 	.anulado-sello { position: absolute; top: 45%; left: 50%; transform: translate(-50%, -50%) rotate(-24deg); font-size: 90px; font-weight: 900; color: rgba(189, 83, 62, .18); border: 8px solid rgba(189, 83, 62, .18); padding: 0 24px; pointer-events: none; }
 	.nota { margin-top: 18px; padding: 10px 12px; background: #fff0ec; border-left: 4px solid #bd533e; }
@@ -58,16 +58,15 @@
 	<table>
 		<thead><tr><th>Patente</th><th>Vehículo</th><th>Categoría</th><th class="num">Tarifa/día</th><th class="num">Días</th><th class="num">Subtotal</th></tr></thead>
 		<tbody>
-		{% for d in detalles %}
-		<tr><td>{{ d.id_vehiculo.patente }}</td><td>{{ d.id_vehiculo.marca }} {{ d.id_vehiculo.modelo }}</td><td>{{ d.id_vehiculo.id_categoria.nombre_categoria }}</td><td class="num">${{ d.tarifa_diaria|floatformat:"2g" }}</td><td class="num">{{ d.cantidad_dias }}</td><td class="num">${{ d.subtotal|floatformat:"2g" }}</td></tr>
+		{% for r in importes.renglones %}{% with d=r.detalle %}
+		<tr><td>{{ d.id_vehiculo.patente }}</td><td>{{ d.id_vehiculo.marca }} {{ d.id_vehiculo.modelo }}</td><td>{{ d.id_vehiculo.id_categoria.nombre_categoria }}</td><td class="num">${{ r.tarifa_diaria|floatformat:"2g" }}</td><td class="num">{{ d.cantidad_dias }}</td><td class="num">${{ r.subtotal|floatformat:"2g" }}</td></tr>{% endwith %}
 		{% endfor %}
 		</tbody>
 	</table>
 	<table class="totales">
-		<tr><td>Subtotal</td><td class="num">${{ contrato.subtotal|floatformat:"2g" }}</td></tr>
-		<tr><td>Descuento ({{ contrato.porcentaje_descuento|floatformat:"-2" }}%)</td><td class="num">-${{ contrato.importe_descuento|floatformat:"2g" }}</td></tr>
-		<tr><td>IVA {{ tasa_iva }}%</td><td class="num">${{ contrato.importe_iva|floatformat:"2g" }}</td></tr>
-		<tr class="total"><td>Total</td><td class="num">${{ contrato.monto_total|floatformat:"2g" }}</td></tr>
+		<tr><td>Subtotal</td><td class="num">${{ importes.subtotal|floatformat:"2g" }}</td></tr>
+		<tr><td>Descuento ({{ contrato.porcentaje_descuento|floatformat:"-2" }}%)</td><td class="num">-${{ importes.descuento|floatformat:"2g" }}</td></tr>
+		<tr class="total"><td>Total (IVA incluido)</td><td class="num">${{ contrato.monto_total|floatformat:"2g" }}</td></tr>
 	</table>
 	{% if contrato.estado != "ANULADO" %}
 	{% if cargos %}

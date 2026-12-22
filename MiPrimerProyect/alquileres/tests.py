@@ -141,6 +141,22 @@ class AnulacionYPermisosTests(BaseAlquiler):
         r = self.client.get(reverse("alquileres:comprobante", args=[self.contrato.pk]))
         self.assertContains(r, "Comprobante de alquiler")
         self.assertContains(r, "AB123CD")
+        # Los precios ya tienen el IVA adentro: no se discrimina en ningún renglón.
+        self.assertContains(r, "Total (IVA incluido)")
+        self.assertNotContains(r, "IVA 21")
+        self.assertContains(r, "$12.100,00")  # tarifa por día: 10000 + IVA
+
+    def test_importes_con_iva_cierran_con_el_total(self):
+        self.contrato.detalles.update(tarifa_diaria=Decimal("33.33"), subtotal=Decimal("99.99"))
+        for porcentaje in (Decimal("0"), Decimal("7.5")):
+            i = servicios.calcular_importes([Decimal("33.33")] * 2, 3, porcentaje)
+            self.contrato.subtotal = i["subtotal"]
+            self.contrato.importe_descuento = i["importe_descuento"]
+            self.contrato.importe_iva = i["importe_iva"]
+            self.contrato.monto_total = i["monto_total"]
+            r = servicios.importes_con_iva(self.contrato, self.contrato.detalles.all())
+            self.assertEqual(sum(x["subtotal"] for x in r["renglones"]), r["subtotal"])
+            self.assertEqual(r["subtotal"] - r["descuento"], i["monto_total"])
 
     def test_empleado_no_gestiona_vehiculos(self):
         ingresar(self.client, self.empleado.nombre_usuario)

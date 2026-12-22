@@ -278,10 +278,9 @@ def comprobante(request, pk):
         "alquileres/comprobante.html",
         {
             "contrato": contrato,
-            "detalles": contrato.detalles.select_related("id_vehiculo__id_categoria"),
+            "importes": servicios.importes_con_iva(contrato, contrato.detalles.select_related("id_vehiculo__id_categoria")),
             "cargos": contrato.cargos.select_related("id_vehiculo").order_by("id_vehiculo__patente", "fecha_cargo", "pk"),
             "pagos": contrato.pagos.filter(estado="REGISTRADO"),
-            "tasa_iva": servicios.TASA_IVA,
         },
     )
 
